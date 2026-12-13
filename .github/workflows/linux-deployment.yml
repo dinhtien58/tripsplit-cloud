@@ -1,0 +1,32 @@
+name: Linux VM deployment smoke
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  nginx-systemd-sqlite:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install released app exactly as the Compute Engine startup script
+        run: sudo bash deploy/startup.sh
+      - name: Verify application and reverse proxy
+        run: |
+          curl --fail http://127.0.0.1:5000/health
+          curl --fail http://127.0.0.1/health
+          curl --fail http://127.0.0.1/ | grep 'TripSplit'
+          sudo nginx -t
+          sudo systemctl is-active tripsplit nginx
+          sudo systemctl is-enabled tripsplit
+      - name: Verify online backup and restart
+        run: |
+          sudo /usr/local/sbin/tripsplit-backup
+          sudo systemctl restart tripsplit
+          for n in $(seq 1 20); do curl --fail --silent http://127.0.0.1/health && break || sleep 1; done
+          curl --fail http://127.0.0.1/health
+          sudo systemctl list-timers tripsplit-backup.timer
+      - name: Show deployment logs on failure
+        if: failure()
+        run: |
+          sudo journalctl -u tripsplit -n 80 --no-pager
+          sudo nginx -t
