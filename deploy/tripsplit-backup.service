@@ -1,0 +1,6 @@
+[Unit]
+Description=TripSplit consistent SQLite backup
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tripsplit-backup
+UMask=0077

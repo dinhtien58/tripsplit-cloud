@@ -1,0 +1,94 @@
+# TripSplit
+
+**Lên lịch theo từng người, cùng quyết định và chia tiền rõ ràng.**
+
+Ứng dụng web cho nhóm du lịch: lưu hồ sơ sở thích và độ tuổi từng người, lập lịch thủ công hoặc xem trước gợi ý Gemini, góp ý hoạt động, ghi khoản chi, chia tiền chính xác đến đồng VND và theo dõi quyết toán.
+
+## Trạng thái triển khai
+
+- Source, kiểm thử và gói triển khai Linux: có trong repository / Releases.
+- Google Cloud Compute Engine: **chưa xác nhận triển khai**. Cần Project ID, billing và quyền triển khai; không coi localhost hoặc GitHub là website cloud hoàn thiện.
+- Gemini: tích hợp backend đã có; cần cấu hình API key và model còn được tài khoản hỗ trợ. Không có key thì giao diện ghi rõ chế độ theo quy tắc / tra cứu DB, không giả làm AI.
+- MQTT: chưa triển khai; xem [đối chiếu yêu cầu](docs/REQUIREMENTS.md).
+
+## Chức năng
+
+- Đăng ký / đăng nhập; mật khẩu được băm bằng ASP.NET PasswordHasher, phiên trong cookie HttpOnly.
+- Chuyến đi riêng tư; tham gia cộng tác bằng mã mời 96-bit.
+- Hồ sơ từng người: tên, tuổi, sở thích, nhịp độ, giới hạn đi bộ, yêu cầu ăn uống và điều muốn tránh. Người đi không bắt buộc có tài khoản.
+- Hoạt động theo ngày: chọn những người tham gia, chi phí dự kiến toàn hoạt động, sửa lịch và góp ý.
+- Gemini hoặc bản khung theo quy tắc → xem trước → xác nhận thêm vào lịch; không tự thay đổi lịch đã lưu.
+- Ghi chi phí từ hoạt động hoặc nhập riêng; chia đều có phần dư, hoặc nhập số tiền riêng từng người.
+- Gộp thanh toán bằng thuật toán tham lam (không bảo đảm tối thiểu toàn cục); xác nhận/hoàn tác ghi nhận thanh toán; xuất CSV.
+- Trợ lý đọc DB theo từ khóa, hoặc Gemini trả lời từ dữ liệu được phép xem. Trợ lý không tự viết SQL hoặc thay đổi giao dịch.
+- Nhật ký thay đổi; tự tải cập nhật mỗi 15 giây khi không nhập liệu. Đây là polling, không phải SignalR.
+
+## Chạy cục bộ
+
+Cần .NET SDK 10, Node.js 24 cho kiểm thử API.
+
+```bash
+dotnet restore src/TripSplit.Web/TripSplit.Web.csproj --locked-mode
+dotnet run --project src/TripSplit.Web/TripSplit.Web.csproj --urls http://127.0.0.1:5078
+```
+
+Mở `http://127.0.0.1:5078`, tạo tài khoản rồi bấm **Tạo chuyến đi mẫu**. Dữ liệu mẫu được tạo riêng trong tài khoản, không có mật khẩu mặc định hoặc nhóm công khai dùng chung.
+
+Mặc định DB và khóa bảo vệ phiên nằm trong `src/TripSplit.Web/data/`. Có thể đặt biến môi trường `DataDirectory` đến thư mục khác. Thư mục dữ liệu không được commit.
+
+## Cấu hình Gemini
+
+Khóa chỉ đặt trên backend. Không dán khóa vào frontend, commit Git, ảnh báo cáo hoặc cuộc trò chuyện.
+
+```bash
+export Ai__ApiKey='YOUR_KEY'
+export Ai__Model='YOUR_SUPPORTED_GEMINI_MODEL_ID'
+```
+
+Ứng dụng dùng REST `generateContent` và JSON MIME cho đề xuất, sau đó kiểm tra ngày, giờ, người tham gia, chi phí và ngân sách bằng code. Kết quả được lưu thành draft; cần xác nhận trước khi thêm vào lịch. Nếu API lỗi hoặc dữ liệu không hợp lệ, lịch hiện tại được giữ.
+
+Khi chọn dùng Gemini, hồ sơ nhóm, điểm đến, yêu cầu và phản hồi liên quan được gửi đến Gemini. UI nêu rõ việc này trước khi gọi. Không có dữ liệu bản đồ/giá thực tế: **không bảo đảm tối ưu đường đi, giá hoặc giờ mở cửa**.
+
+## Kiểm thử
+
+```bash
+dotnet run --project tests/TripSplit.Checks/TripSplit.Checks.csproj
+dotnet build src/TripSplit.Web/TripSplit.Web.csproj
+node tests/integration.mjs
+node --check src/TripSplit.Web/wwwroot/app.js
+```
+
+Nếu `dotnet` không ở PATH, đặt `DOTNET_EXE` đến file thực thi trước khi chạy kiểm thử Node. Xem [kết quả và phạm vi kiểm chứng](docs/VALIDATION.md).
+
+## Kiến trúc
+
+```mermaid
+flowchart LR
+  Browser[Trình duyệt] --> FW[Firewall 80/443]
+  subgraph VM[Google Compute Engine VM]
+    FW --> Nginx[Nginx]
+    Nginx --> App[ASP.NET Core / Kestrel 127.0.0.1:5000]
+    Systemd[systemd] -. quản lý .-> App
+    App --> DB[(SQLite /var/lib/tripsplit)]
+    Backup[systemd timer / SQLite online backup] --> DB
+  end
+  App -->|người dùng chọn dùng| AI[Gemini API]
+```
+
+Đây là ASP.NET Core Minimal API + giao diện HTML/CSS/JS, không phải Razor MVC. Nó thực hiện mô hình web trên Kestrel theo hướng dẫn; nếu giảng viên yêu cầu chính xác Razor MVC, cần chuyển phần giao diện/routing sang MVC. Xem [thiết kế DB](docs/DATABASE.md), [triển khai GCP](docs/DEPLOYMENT.md), [bài thu hoạch](docs/BAI_THU_HOACH.md).
+
+## Giới hạn
+
+Bản demo một VM, chưa có HA/autoscaling, khôi phục khi mất toàn bộ VM, đặt vé, thanh toán ngân hàng, upload hóa đơn hoặc tối ưu bằng bản đồ. Đề xuất được thêm vào lịch hiện có, không tự thay thế một phần lịch. Lịch sử hội thoại chỉ tồn tại trong phiên giao diện; dữ liệu nghiệp vụ nằm trong DB.
+
+Schema được khởi tạo bằng `EnsureCreated` cho bản v1. Không tự sửa schema của DB cũ; cần thêm migration trước khi nâng cấp có thay đổi schema. Sao lưu hiện nằm trên cùng VM: phải sao chép sang nơi độc lập để phục hồi khi mất VM.
+
+## Nguồn kỹ thuật
+
+- [Google Cloud: tạo VM Linux](https://docs.cloud.google.com/compute/docs/create-linux-vm-instance)
+- [Google Cloud Free Tier](https://docs.cloud.google.com/free/docs/free-cloud-features)
+- [Biểu phí mạng và external IP](https://cloud.google.com/vpc/network-pricing)
+- [ASP.NET Core với Nginx / systemd](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/linux-nginx)
+- [Gemini structured output](https://ai.google.dev/gemini-api/docs/structured-output)
+
+Tài liệu lớp do người dùng cung cấp được dùng để đối chiếu phạm vi, không đưa bản sao Word/slide lên repository công khai.
