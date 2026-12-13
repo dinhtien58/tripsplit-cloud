@@ -36,7 +36,7 @@ Phương án managed DB tách database khỏi VM: giảm việc vận hành data
 
 ## 6. Kết quả đã kiểm chứng
 
-Xem `VALIDATION.md`: build thành công, kiểm thử tính tiền và API, dữ liệu cùng phiên đăng nhập sống qua restart ứng dụng. Đây là kiểm chứng cục bộ. Bản publish linux-x64 được đóng gói để triển khai.
+Xem `VALIDATION.md`: build thành công, kiểm thử tính tiền và API, dữ liệu cùng phiên đăng nhập sống qua restart ứng dụng. Bản publish linux-x64 đã chạy qua kiểm thử triển khai Ubuntu 24.04 trên GitHub Actions: Nginx, systemd, health, backup và restart. Đây chưa phải VM Google Cloud.
 
 Chưa có URL VM, Project ID, ảnh thông số VM, log startup, kết quả Nginx hoặc reboot VM. Không thể kết luận phần thực hành cloud hoàn thành cho đến khi có các minh chứng này. Gemini thật chưa được kiểm chứng do chưa cấu hình key; nguồn gợi ý theo quy tắc được hiển thị riêng.
 

@@ -43,9 +43,16 @@ public class Planner(IHttpClientFactory clients, IConfiguration config)
             "Không suy đoán sức khỏe từ tuổi. Tổng estimatedCost không vượt ngân sách. Không coi dự kiến là khoản chi thực. " +
             "Nếu thiếu thông tin thì nêu trong description. Giá, giờ mở cửa, đường đi chưa được xác minh; không tuyên bố tối ưu hoặc đã đặt dịch vụ. " +
             "Không xóa hoạt động đã có. Đây là các hoạt động bổ sung hoặc phương án mới để người dùng xem trước.",
-            new { t.Destination, t.StartDate, t.Days, t.Budget, t.Travelers,
+            new
+            {
+                t.Destination,
+                t.StartDate,
+                t.Days,
+                t.Budget,
+                t.Travelers,
                 existing = t.Activities.Select(x => new { x.Title, x.Day, feedback = x.Feedback.Select(f => new { f.Vote, f.Comment }) }),
-                instructions = input.Instructions }, true, ct);
+                instructions = input.Instructions
+            }, true, ct);
         try
         {
             using var doc = JsonDocument.Parse(text);

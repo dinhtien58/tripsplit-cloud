@@ -103,6 +103,20 @@ try {
     budget: 8000000,
   });
   const p = "/api/trips/" + trip.id;
+  await new Client().request(p, "GET", undefined, 401);
+  await a.request("/api/not-a-real-route", "GET", undefined, 404);
+  await a.request(
+    "/api/trips",
+    "POST",
+    {
+      name: "Bad budget",
+      destination: "Test",
+      startDate: "2027-01-15",
+      days: 3,
+      budget: -1,
+    },
+    400,
+  );
   assert.equal((await stranger.request("/api/trips")).length, 0);
   checks++;
   await stranger.request(p, "GET", undefined, 404);
@@ -143,6 +157,32 @@ try {
     vote: "change",
     comment: "Đi muộn hơn nhé",
   });
+  await a.request(
+    p + "/activities",
+    "POST",
+    {
+      day: 1,
+      time: "99:99",
+      title: "Invalid time",
+      location: null,
+      description: null,
+      reason: null,
+      estimatedCost: 0,
+      participantIds: ids,
+    },
+    400,
+  );
+  const nullable = await a.request(p + "/activities", "POST", {
+    day: 1,
+    time: "10:30",
+    title: "Optional descriptions",
+    location: null,
+    description: null,
+    reason: null,
+    estimatedCost: 0,
+    participantIds: ids,
+  });
+  await a.request(p + "/activities/" + nullable.id, "DELETE");
   const draft = await a.request(p + "/plan", "POST", {
     useAi: false,
     instructions: "Thư thả",
@@ -212,13 +252,16 @@ try {
     },
     400,
   );
-  for (const s of result.transfers)
-    await a.request(p + "/settlements", "POST", {
+  for (const s of result.transfers) {
+    const payment = {
       fromId: s.fromId,
       toId: s.toId,
       amount: s.amount,
       requestId: crypto.randomUUID(),
-    });
+    };
+    await a.request(p + "/settlements", "POST", payment);
+    await a.request(p + "/settlements", "POST", payment);
+  }
   result = await a.request(p);
   assert.equal(result.transfers.length, 0);
   assert.ok(result.balances.every((x) => x.net === 0));
