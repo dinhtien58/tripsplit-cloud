@@ -1,0 +1,26 @@
+{
+  "name": "tripsplit",
+  "version": "1.1.0",
+  "description": "**Lên lịch theo từng người, cùng quyết định và chia tiền rõ ràng.**",
+  "scripts": {
+    "test": "node tests/integration.mjs",
+    "test:browser": "playwright test",
+    "test:browser:report": "playwright show-report"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dinhtien58/tripsplit-cloud.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/dinhtien58/tripsplit-cloud/issues"
+  },
+  "homepage": "https://github.com/dinhtien58/tripsplit-cloud#readme",
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  },
+  "private": true
+}

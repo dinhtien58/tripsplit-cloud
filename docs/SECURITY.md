@@ -1,0 +1,23 @@
+# Security status
+
+## Existing protections retained
+
+PasswordHasher, cookie HttpOnly/SameSite, Secure on HTTPS, CSRF on API writes, parameterized EF Core queries, trip scope checks, owner role checks, encoded UI text, restrictive CSP, and login/AI rate limits remain in place.
+
+## Smart Budget hardening
+
+New APIs authenticate and scope queries through `TripQueries`. Owner-only budget configuration is tested separately from member collaboration. Related activities, people and CostPlans must belong to the same trip. Personal costs have one responsible person. API version checks prevent lost updates. SQLite immediate transactions prevent parallel budget edits or duplicate payment requests from corrupting totals. Deleting an expense is now serialized with settlement creation to avoid a check/write race.
+
+Form helper buttons explicitly use `type=button`; Cancel cannot accidentally submit a payment. Request IDs work on localhost/HTTPS and HTTP demo IP through cryptographic random bytes; no Math.random fallback is used for money operations.
+
+## Checks
+
+- Cross-trip and role checks in API regressions.
+- Parallel retry/conflict checks and legacy migration preservation tests.
+- Targeted secret pattern scan of tracked source. This is not comprehensive secret detection.
+- NuGet vulnerable-package audit and npm audit were run; results are recorded in VALIDATION. Re-run audits as advisory databases change.
+- Public/private caches are not introduced by Smart Budget; PWA is tracked separately.
+
+## Remaining limitations
+
+HTTPS/domain and GCP deployment are unconfigured. No account recovery, MFA, invite revocation/rotation, or global abuse controls have been claimed. Existing full-trip endpoints are bounded by per-trip limits but not paginated. AI privacy minimization and broader agent capabilities remain separate work. Do not use absence of current audit findings as a guarantee that all security issues are resolved.

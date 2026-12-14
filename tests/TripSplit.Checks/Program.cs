@@ -28,3 +28,5 @@ foreach (var ids in new[] { Array.Empty<string>(), new[] { "a", "a" } })
     try { Money.Split(100, ids); throw new Exception("Invalid participants accepted"); } catch (ArgumentException) { count++; }
 }
 Console.WriteLine($"PASS: {count} money assertions, including 1000 randomized cases and settlement round trip.");
+await MigrationChecks.Run();
+BudgetChecks.Run();

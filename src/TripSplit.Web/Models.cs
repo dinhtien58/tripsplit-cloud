@@ -18,12 +18,15 @@ public class Trip
     public string StartDate { get; set; } = "";
     public int Days { get; set; } = 3;
     public long Budget { get; set; }
+    public int BudgetVersion { get; set; }
     public string InviteCode { get; set; } = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12));
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public List<Traveler> Travelers { get; set; } = [];
     public List<Activity> Activities { get; set; } = [];
     public List<Expense> Expenses { get; set; } = [];
     public List<Settlement> Settlements { get; set; } = [];
+    public List<BudgetAllocation> BudgetAllocations { get; set; } = [];
+    public List<CostPlan> CostPlans { get; set; } = [];
 }
 public class TripAccess
 {
@@ -55,6 +58,7 @@ public class Activity
     public string Description { get; set; } = "";
     public string Reason { get; set; } = "";
     public long EstimatedCost { get; set; }
+    public string Category { get; set; } = "activities";
     public string ParticipantIdsJson { get; set; } = "[]";
     public string Source { get; set; } = "manual";
     public List<Feedback> Feedback { get; set; } = [];
@@ -76,6 +80,10 @@ public class Expense
     public string Title { get; set; } = "";
     public long Amount { get; set; }
     public string PaidBy { get; set; } = "";
+    public string Category { get; set; } = "other";
+    public int Day { get; set; } = 1;
+    public string Scope { get; set; } = "shared";
+    public string? CostPlanId { get; set; }
     public string CreatedBy { get; set; } = "";
     public string RequestId { get; set; } = Guid.NewGuid().ToString("N");
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
@@ -115,6 +123,31 @@ public class AuditEntry
     public string Action { get; set; } = "";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
+public class BudgetAllocation
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string TripId { get; set; } = "";
+    public string Dimension { get; set; } = "category";
+    public string Key { get; set; } = "";
+    public long Amount { get; set; }
+}
+public class CostPlan
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string TripId { get; set; } = "";
+    public string Title { get; set; } = "";
+    public long Amount { get; set; }
+    public int Day { get; set; } = 1;
+    public string Category { get; set; } = "other";
+    public string Scope { get; set; } = "shared";
+    public string ParticipantIdsJson { get; set; } = "[]";
+    public string? ActivityId { get; set; }
+    public string Notes { get; set; } = "";
+    public string CreatedBy { get; set; } = "";
+    public string RequestId { get; set; } = "";
+    public int Version { get; set; } = 1;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
 public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 {
     public DbSet<Account> Accounts => Set<Account>();
@@ -128,6 +161,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Settlement> Settlements => Set<Settlement>();
     public DbSet<PlanDraft> Drafts => Set<PlanDraft>();
     public DbSet<AuditEntry> Audit => Set<AuditEntry>();
+    public DbSet<BudgetAllocation> BudgetAllocations => Set<BudgetAllocation>();
+    public DbSet<CostPlan> CostPlans => Set<CostPlan>();
     protected override void OnModelCreating(ModelBuilder m)
     {
         m.Entity<Account>().HasIndex(x => x.Email).IsUnique();
@@ -149,16 +184,27 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         m.Entity<Settlement>().HasOne<Traveler>().WithMany().HasForeignKey(x => x.ToId).OnDelete(DeleteBehavior.Restrict);
         m.Entity<PlanDraft>().HasOne<Trip>().WithMany().HasForeignKey(x => x.TripId);
         m.Entity<AuditEntry>().HasOne<Trip>().WithMany().HasForeignKey(x => x.TripId);
+        m.Entity<BudgetAllocation>().HasOne<Trip>().WithMany(x => x.BudgetAllocations).HasForeignKey(x => x.TripId);
+        m.Entity<BudgetAllocation>().HasIndex(x => new { x.TripId, x.Dimension, x.Key }).IsUnique();
+        m.Entity<CostPlan>().HasOne<Trip>().WithMany(x => x.CostPlans).HasForeignKey(x => x.TripId);
+        m.Entity<CostPlan>().HasIndex(x => new { x.TripId, x.RequestId }).IsUnique();
+        m.Entity<CostPlan>().HasIndex(x => x.ActivityId).IsUnique();
+        m.Entity<CostPlan>().HasOne<Activity>().WithMany().HasForeignKey(x => x.ActivityId).OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Expense>().HasOne<CostPlan>().WithMany().HasForeignKey(x => x.CostPlanId).OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Expense>().HasIndex(x => new { x.TripId, x.Day, x.Category });
     }
 }
 public record AuthInput(string Email, string Password, string? Name);
 public record TripInput(string Name, string Destination, string StartDate, int Days, long Budget);
 public record TravelerInput(string Name, int Age, string Interests, string Pace, int WalkMinutes, string Dietary, string Avoid);
-public record ActivityInput(int Day, string Time, string Title, string Location, string Description, string Reason, long EstimatedCost, string[] ParticipantIds);
-public record ExpenseInput(string Title, long Amount, string PaidBy, string[] ParticipantIds, Dictionary<string, long>? CustomShares, string? ActivityId, string RequestId);
+public record ActivityInput(int Day, string Time, string Title, string Location, string Description, string Reason, long EstimatedCost, string[] ParticipantIds, string Category = "activities");
+public record ExpenseInput(string Title, long Amount, string PaidBy, string[] ParticipantIds, Dictionary<string, long>? CustomShares, string? ActivityId, string RequestId, string Category = "other", int Day = 1, string Scope = "shared", string? CostPlanId = null);
 public record SettlementInput(string FromId, string ToId, long Amount, string RequestId);
 public record FeedbackInput(string Vote, string Comment);
 public record PlanInput(bool UseAi, string Instructions);
 public record ChatInput(string Message, bool UseAi);
 public record Balance(string Id, string Name, long Paid, long Share, long SettledOut, long SettledIn, long Net);
 public record Transfer(string FromId, string From, string ToId, string To, long Amount);
+public record AllocationInput(string Dimension, string Key, long Amount);
+public record BudgetInput(long Total, int Version, List<AllocationInput> Allocations);
+public record CostPlanInput(string Title, long Amount, int Day, string Category, string Scope, string[] ParticipantIds, string? ActivityId, string Notes, string RequestId, int Version = 1);

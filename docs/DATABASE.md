@@ -48,4 +48,14 @@ VM dùng `/var/lib/tripsplit/tripsplit.db`, khóa phiên trong `/var/lib/tripspl
 
 Không xóa người đã có giao dịch. Không xóa hoạt động đã có khoản chi. Nếu đã có quyết toán, cần hoàn tác các ghi nhận thanh toán trước khi xóa khoản chi. Các thao tác hoàn tác không chuyển hoặc thu hồi tiền ngân hàng.
 
-`EnsureCreated` chỉ dùng khởi tạo schema v1; nâng cấp schema cần migration được kiểm thử trên bản sao DB. Backup cùng VM không chống mất toàn bộ VM.
+## Migration từ v1
+
+`InitialV1` ghi lại chính xác schema cũ. `SmartBudget` thêm BudgetVersion, BudgetAllocations, CostPlans, category/day/scope/CostPlanId cho khoản chi và category hoạt động. Không sửa số tiền, phần chia, khoản thanh toán, tài khoản hay mật khẩu băm.
+
+Khi khởi động, `SchemaUpgrader` kiểm tra DB. DB rỗng chạy migrations. DB v1 không có lịch sử EF phải khớp tên bảng, cột, kiểu, nullable và khóa chính của baseline; nếu không khớp thì dừng. Trước khi nhận diện v1 và trước mỗi đợt migration trên DB có dữ liệu, tạo SQLite online backup kèm integrity check trong `DataDirectory/migration-backups/`. Sau đó thiết lập lịch sử baseline và chạy các migration còn thiếu. Chạy lại khi không có migration mới không thay đổi dữ liệu hoặc tạo backup thừa.
+
+Khoản chi cũ được phân loại `other`, `shared`, ngày 1; đây là mặc định tương thích, không suy đoán danh mục hoặc ngày từ tên. Activity cũ thuộc `activities`. Người dùng cần tự rà lại phân loại cũ nếu muốn thống kê chi tiết chính xác.
+
+CostPlan là khoản dự kiến, không phải khoản nợ. Expense có thể gắn CostPlan; các payment statuses suy ra từ tổng Expense gắn plan. Khoản dự kiến gắn Activity thay thế estimate của Activity khi tính dashboard, tránh tính hai lần. Hạn mức theo ngày/người/danh mục là các chiều phân bổ độc lập, mỗi chiều không vượt tổng ngân sách.
+
+Rollback ứng dụng về v1 có thể đọc các cột cũ và bỏ qua cột mới, nhưng không nên ghi dữ liệu bằng phiên bản cũ sau khi đã dùng chức năng mới. Rollback có dữ liệu phải dùng backup được kiểm tra trong môi trường riêng; không chạy `Down` hoặc xóa bảng để phục hồi tự động. Backup cùng VM không chống mất toàn bộ VM.

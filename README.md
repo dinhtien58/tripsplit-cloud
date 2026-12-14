@@ -22,6 +22,7 @@
 - Gộp thanh toán bằng thuật toán tham lam (không bảo đảm tối thiểu toàn cục); xác nhận/hoàn tác ghi nhận thanh toán; xuất CSV.
 - Trợ lý đọc DB theo từ khóa, hoặc Gemini trả lời từ dữ liệu được phép xem. Trợ lý không tự viết SQL hoặc thay đổi giao dịch.
 - Nhật ký thay đổi; tự tải cập nhật mỗi 15 giây khi không nhập liệu. Đây là polling, không phải SignalR.
+- Smart Budget: phân bổ tổng/ngày/người/danh mục, tách chi chung/cá nhân, quản lý dự kiến và đặt cọc/thanh toán, cảnh báo và ước tính cuối chuyến bằng quy tắc xác định. Xem [công thức và giới hạn](docs/SMART_BUDGET.md).
 
 ## Chạy cục bộ
 
@@ -56,6 +57,9 @@ dotnet run --project tests/TripSplit.Checks/TripSplit.Checks.csproj
 dotnet build src/TripSplit.Web/TripSplit.Web.csproj
 node tests/integration.mjs
 node --check src/TripSplit.Web/wwwroot/app.js
+npm ci
+npx playwright install chromium
+npm run test:browser
 ```
 
 Nếu `dotnet` không ở PATH, đặt `DOTNET_EXE` đến file thực thi trước khi chạy kiểm thử Node. Xem [kết quả và phạm vi kiểm chứng](docs/VALIDATION.md).
@@ -81,7 +85,7 @@ flowchart LR
 
 Bản demo một VM, chưa có HA/autoscaling, khôi phục khi mất toàn bộ VM, đặt vé, thanh toán ngân hàng, upload hóa đơn hoặc tối ưu bằng bản đồ. Đề xuất được thêm vào lịch hiện có, không tự thay thế một phần lịch. Lịch sử hội thoại chỉ tồn tại trong phiên giao diện; dữ liệu nghiệp vụ nằm trong DB.
 
-Schema được khởi tạo bằng `EnsureCreated` cho bản v1. Không tự sửa schema của DB cũ; cần thêm migration trước khi nâng cấp có thay đổi schema. Sao lưu hiện nằm trên cùng VM: phải sao chép sang nơi độc lập để phục hồi khi mất VM.
+Schema được quản lý bằng EF migrations. DB v1 tạo bằng `EnsureCreated` chỉ được nhận diện sau khi kiểm tra cấu trúc; hệ thống sao lưu online trước khi ghi lịch sử baseline và nâng cấp. DB không khớp bị từ chối, không thay thế dữ liệu. Xem [quy trình migration](docs/DATABASE.md). Sao lưu cùng VM vẫn cần đưa ra nơi độc lập để chống mất VM.
 
 ## Nguồn kỹ thuật
 

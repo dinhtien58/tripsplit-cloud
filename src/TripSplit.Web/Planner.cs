@@ -109,5 +109,6 @@ public static class Validation
         Text(a.Description, "Mô tả", 2000, true); Text(a.Reason, "Lý do", 1500, true);
         if (a.Day < 1 || a.Day > t.Days || !TimeOnly.TryParseExact(a.Time, "HH:mm", out _)) throw new ArgumentException("Ngày hoặc giờ hoạt động không hợp lệ.");
         Amount(a.EstimatedCost, true); Participants(a.ParticipantIds, t);
+        if (!BudgetEngine.Categories.ContainsKey(a.Category ?? "")) throw new ArgumentException("Danh mục hoạt động không hợp lệ.");
     }
 }

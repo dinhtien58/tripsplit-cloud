@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
   <ItemGroup><ProjectReference Include="../../src/TripSplit.Web/TripSplit.Web.csproj" /></ItemGroup>
+  <ItemGroup><Content Include="../fixtures/v1-schema.sql" Link="fixtures/v1-schema.sql" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
 </Project>
