@@ -19,6 +19,12 @@ const esc = (v) =>
       ],
   );
 const money = (n) => new Intl.NumberFormat("vi-VN").format(n || 0) + " đ";
+function requestId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return [...crypto.getRandomValues(new Uint8Array(16))]
+    .map((x) => x.toString(16).padStart(2, "0"))
+    .join("");
+}
 const date = (d) =>
   d ? new Date(d + "T12:00:00").toLocaleDateString("vi-VN") : "";
 const pace = (p) =>
@@ -26,7 +32,7 @@ const pace = (p) =>
 const who = (id) =>
   S.trip?.travelers.find((p) => p.id === id)?.name || "Thành viên";
 const button = (text, action, cls = "", attrs = "") =>
-  `<button class="btn ${cls}" data-action="${action}" ${attrs}>${text}</button>`;
+  `<button type="button" class="btn ${cls}" data-action="${action}" ${attrs}>${text}</button>`;
 function toast(text) {
   const t = $("#toast");
   t.textContent = text;
@@ -183,11 +189,21 @@ function shell() {
       ["people", "Người đi"],
       ["plan", "Lịch trình"],
       ["money", "Chi tiêu & chia tiền"],
+      ["budget", "Ngân sách"],
       ["assistant", "Trợ lý"],
     ];
   app.innerHTML = `<nav class="breadcrumbs"><a href="#">Chuyến đi</a><span>/</span><span>${esc(t.destination)}</span></nav><div class="trip-header"><div><p class="eyebrow">HÀNH TRÌNH CỦA CHÚNG MÌNH</p><h1>${esc(t.name)}</h1><div class="trip-meta"><span>⌖ ${esc(t.destination)}</span><span>${date(t.startDate)} · ${t.days} ngày</span><span>${t.travelers.length} người đi</span></div></div><div class="actions">${t.isOwner ? button("Mời bạn đồng hành", "invite", "secondary") : '<span class="tag">THÀNH VIÊN CỘNG TÁC</span>'}<span class="status">Lưu trong database</span></div></div><nav class="tabs" aria-label="Nội dung chuyến đi">${tabs.map(([k, v]) => `<a class="tab ${S.tab === k ? "active" : ""}" href="#trip/${t.id}/${k}">${v}</a>`).join("")}</nav><section id="trip-content"></section>`;
+  const nav = $('.tabs'), active = $('.tab.active');
+  if (active) nav.scrollLeft = active.offsetLeft - nav.offsetLeft - nav.clientWidth / 2 + active.clientWidth / 2;
   (
-    ({ overview, people, plan, money: expenses, assistant })[S.tab] || overview
+    ({
+      overview,
+      people,
+      plan,
+      money: expenses,
+      budget: () => BudgetUI.render(),
+      assistant,
+    })[S.tab] || overview
   )();
 }
 function overview() {
@@ -325,7 +341,7 @@ function activity(id) {
   };
   openModal(
     id ? "Chỉnh sửa hoạt động" : "Thêm trải nghiệm",
-    `<form>${field("Tên hoạt động", "title", a.title, "text", 'required maxlength="200"')}<div class="form-row">${field("Ngày thứ", "day", a.day, "number", `required min="1" max="${S.trip.days}" step="1"`)}${field("Thời gian", "time", a.time, "time", "required")}</div>${field("Địa điểm", "location", a.location, "text", 'maxlength="300"')}${area("Mô tả", "description", a.description, 'maxlength="2000"')}${field("Vì sao phù hợp với nhóm", "reason", a.reason, "text", 'maxlength="1500"')}${field("Chi phí dự kiến toàn hoạt động (VND)", "estimatedCost", a.estimatedCost, "number", 'required min="0" max="1000000000000" step="1"')}${checks(a.participantIds)}${end()}`,
+    `<form>${field("Tên hoạt động", "title", a.title, "text", 'required maxlength="200"')}<div class="form-row">${field("Ngày thứ", "day", a.day, "number", `required min="1" max="${S.trip.days}" step="1"`)}${field("Thời gian", "time", a.time, "time", "required")}</div>${field("Địa điểm", "location", a.location, "text", 'maxlength="300"')}${area("Mô tả", "description", a.description, 'maxlength="2000"')}${field("Vì sao phù hợp với nhóm", "reason", a.reason, "text", 'maxlength="1500"')}${field("Chi phí dự kiến toàn hoạt động (VND)", "estimatedCost", a.estimatedCost, "number", 'required min="0" max="1000000000000" step="1"')}${BudgetUI.selectCategory(a.category || "activities")}${checks(a.participantIds)}${end()}`,
     async (f) => {
       await api(
         `/trips/${S.trip.id}/activities${id ? "/" + id : ""}`,
@@ -334,6 +350,7 @@ function activity(id) {
           ...Object.fromEntries(f),
           day: Number(f.get("day")),
           estimatedCost: Number(f.get("estimatedCost")),
+          category: f.get("category"),
           participantIds: f.getAll("participants"),
         },
       );
@@ -414,14 +431,17 @@ function expenses() {
         "",
       )}</div><div class="card"><h3>Số dư từng người</h3><div class="table-wrap"><table><thead><tr><th>NGƯỜI ĐI</th><th>ĐÃ ỨNG TRẢ</th><th>PHẦN PHẢI CHỊU</th><th>SỐ DƯ CÒN LẠI</th></tr></thead><tbody>${t.balances.map((b) => `<tr><td>${esc(b.name)}</td><td class="number">${money(b.paid)}</td><td class="number">${money(b.share)}</td><td class="number ${b.net > 0 ? "positive" : b.net < 0 ? "negative" : ""}">${b.net > 0 ? "Nhận " : b.net < 0 ? "Trả " : ""}${money(Math.abs(b.net))}</td></tr>`).join("") || '<tr><td colspan="4">Chưa có người đi.</td></tr>'}</tbody></table></div><p class="hint spacer">Số dư = đã ứng − phần chịu + đã chuyển thanh toán − đã nhận thanh toán.</p></div><div class="two-col spacer"><div class="card expense-list"><h3>Các khoản chi</h3>${t.expenses.map((x) => `<div class="expense"><div class="expense-title"><strong>${esc(x.title)}</strong><strong>${money(x.amount)}</strong></div><p>${esc(who(x.paidBy))} ứng trả</p><p>${x.shares.map((s) => esc(who(s.travelerId)) + ": " + money(s.amount)).join(" · ")}</p>${t.isOwner || x.createdBy === S.session.user.id ? button("Xóa khoản ghi", "delete-expense", "danger small", `data-id="${x.id}"`) : ""}</div>`).join("") || '<p class="muted">Chưa ghi nhận khoản chi.</p>'}</div><div><div class="card"><h3>Đề xuất gộp thanh toán</h3><p class="muted small">Giảm thanh toán chéo; không bảo đảm số giao dịch nhỏ nhất.</p>${t.transfers.map((x, i) => `<div class="transfer"><div><strong>${esc(x.from)} → ${esc(x.to)}</strong><div>${money(x.amount)}</div></div>${button("Đã thanh toán", "settle", "soft small", `data-index="${i}"`)}</div>`).join("") || '<p class="positive">Không còn khoản cần thanh toán.</p>'}<p class="hint spacer">Ứng dụng chỉ ghi nhận, không chuyển tiền ngân hàng. Xác nhận khi đã thực sự thanh toán.</p></div><div class="card spacer"><h3>Lịch sử thanh toán</h3>${t.settlements.map((s) => `<div class="expense"><strong class="small">${esc(who(s.fromId))} → ${esc(who(s.toId))}: ${money(s.amount)}</strong>${t.isOwner ? `<div>${button("Hoàn tác ghi nhận", "undo-settle", "danger small", `data-id="${s.id}"`)}</div>` : ""}</div>`).join("") || '<p class="muted small">Chưa có thanh toán được ghi nhận.</p>'}</div></div></div>`;
 }
-function expense(activityId) {
+function expense(activityId, costPlan = null) {
   if (!S.trip.travelers.length) return toast("Thêm hồ sơ người đi trước nhé.");
   const a = S.trip.activities.find((x) => x.id === activityId),
-    ids = a?.participantIds || S.trip.travelers.map((x) => x.id),
-    requestId = crypto.randomUUID();
+    ids =
+      costPlan?.participantIds ||
+      a?.participantIds ||
+      S.trip.travelers.map((x) => x.id),
+    token = requestId();
   openModal(
     a ? "Ghi khoản chi từ hoạt động" : "Ghi khoản chi thực tế",
-    `<form>${field("Tên khoản chi", "title", a?.title || "", "text", 'required maxlength="200"')}${field("Số tiền thực tế (VND)", "amount", a?.estimatedCost || "", "number", 'required min="1" max="1000000000000" step="1"')}<label>Người ứng trả<select name="paidBy">${S.trip.travelers.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></label>${checks(ids)}<label>Cách chia<select name="splitMode" id="split-mode"><option value="equal">Chia đều — tự phân bổ phần dư</option><option value="custom">Nhập phần tiền từng người</option></select></label><div id="custom-shares" hidden>${S.trip.travelers.map((p) => field(esc(p.name) + " (VND)", "share-" + p.id, 0, "number", 'min="0" max="1000000000000" step="1"')).join("")}<p class="hint">Chỉ nhập phần của người được chọn. Tổng phải bằng khoản chi.</p></div><p class="hint">Chia đều 100.000đ cho 3 người giữ đủ tổng: 33.334 + 33.333 + 33.333đ.</p>${end("Lưu khoản chi")}`,
+    `<form>${field("Tên khoản chi", "title", costPlan?.title || a?.title || "", "text", 'required maxlength="200"')}${field("Số tiền thực tế (VND)", "amount", costPlan ? costPlan.remaining || "" : a?.estimatedCost || "", "number", 'required min="1" max="1000000000000" step="1"')}<label>Người ứng trả<select name="paidBy">${S.trip.travelers.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></label>${BudgetUI.metaForm(costPlan?.day || a?.day || 1, costPlan?.category || a?.category || "other", costPlan?.scope || "shared")}${checks(ids)}<label>Cách chia<select name="splitMode" id="split-mode"><option value="equal">Chia đều — tự phân bổ phần dư</option><option value="custom">Nhập phần tiền từng người</option></select></label><div id="custom-shares" hidden>${S.trip.travelers.map((p) => field(esc(p.name) + " (VND)", "share-" + p.id, 0, "number", 'min="0" max="1000000000000" step="1"')).join("")}<p class="hint">Chỉ nhập phần của người được chọn. Tổng phải bằng khoản chi.</p></div><p class="hint">Chia đều 100.000đ cho 3 người giữ đủ tổng: 33.334 + 33.333 + 33.333đ.</p>${end("Lưu khoản chi")}`,
     async (f) => {
       const selected = f.getAll("participants");
       await api(`/trips/${S.trip.id}/expenses`, "POST", {
@@ -436,7 +456,11 @@ function expense(activityId) {
               )
             : null,
         activityId: a?.id || null,
-        requestId,
+        costPlanId: costPlan?.id || null,
+        day: Number(f.get("day")),
+        category: f.get("category"),
+        scope: f.get("scope"),
+        requestId: token,
       });
       modal.close();
       await refresh();
@@ -680,7 +704,7 @@ document.addEventListener("click", async (ev) => {
         break;
       case "settle": {
         const s = S.trip.transfers[Number(b.dataset.index)],
-          requestId = crypto.randomUUID();
+          token = requestId();
         confirmAction(
           "Xác nhận đã thanh toán",
           `${s.from} đã chuyển ${money(s.amount)} cho ${s.to}? Chỉ xác nhận sau khi giao dịch ngoài ứng dụng hoàn tất.`,
@@ -689,7 +713,7 @@ document.addEventListener("click", async (ev) => {
               fromId: s.fromId,
               toId: s.toId,
               amount: s.amount,
-              requestId,
+              requestId: token,
             }),
           "Ghi nhận đã thanh toán",
         );
@@ -778,7 +802,7 @@ setInterval(async () => {
     }
   } catch {}
 }, 15000);
-(async () => {
+async function initialize() {
   try {
     await session();
     await route();
@@ -786,4 +810,6 @@ setInterval(async () => {
     app.innerHTML =
       '<div class="empty"><h2>Chưa kết nối được máy chủ</h2><p>Hãy tải lại trang hoặc kiểm tra trạng thái dịch vụ.</p></div>';
   }
-})();
+}
+if (document.readyState === "complete") initialize();
+else window.addEventListener("DOMContentLoaded", initialize, { once: true });

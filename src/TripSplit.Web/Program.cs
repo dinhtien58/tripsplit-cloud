@@ -42,7 +42,7 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDb>();
-    db.Database.EnsureCreated(); db.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
+    await SchemaUpgrader.Initialize(db, dataDir);
 }
 app.UseForwardedHeaders();
 app.Use(async (ctx, next) =>
@@ -99,6 +99,7 @@ app.MapPost("/api/auth/login", async (AuthInput input, AppDb db, PasswordHasher<
 }).RequireRateLimiting("auth");
 app.MapPost("/api/auth/logout", async (HttpContext c) => { await c.SignOutAsync(); return Results.Ok(); }).RequireAuthorization();
 var api = app.MapGroup("/api").RequireAuthorization();
+api.MapBudget();
 api.MapGet("/trips", async (AppDb db, HttpContext c) =>
 {
     var uid = Uid(c);
@@ -147,6 +148,8 @@ api.MapDelete("/trips/{id}/travelers/{pid}", async (string id, string pid, AppDb
     if (t.Expenses.Any(x => x.PaidBy == pid || x.Shares.Any(s => s.TravelerId == pid)) || t.Settlements.Any(x => x.FromId == pid || x.ToId == pid))
         return Results.Conflict(new { error = "Người này đã có giao dịch. Hãy giữ hồ sơ để bảo toàn sổ chi tiêu." });
     if (t.Activities.Any(a => JsonSerializer.Deserialize<string[]>(a.ParticipantIdsJson)!.Contains(pid))) return Results.Conflict(new { error = "Hãy bỏ người này khỏi các hoạt động trước khi xóa hồ sơ." });
+    if (t.CostPlans.Any(x => BudgetEngine.Participants(x.ParticipantIdsJson).Contains(pid))) return Results.Conflict(new { error = "Người này còn tham gia khoản dự kiến." });
+    db.BudgetAllocations.RemoveRange(t.BudgetAllocations.Where(x => x.Dimension == "member" && x.Key == pid));
     db.Travelers.Remove(p); await db.SaveChangesAsync(); return Results.Ok();
 });
 api.MapPost("/trips/{id}/activities", async (string id, ActivityInput input, AppDb db, HttpContext c) =>
@@ -158,7 +161,7 @@ api.MapPost("/trips/{id}/activities", async (string id, ActivityInput input, App
 api.MapPut("/trips/{id}/activities/{aid}", async (string id, string aid, ActivityInput input, AppDb db, HttpContext c) =>
 {
     var t = await Load(db, id, Uid(c)); if (t == null) return Results.NotFound(); var a = t.Activities.SingleOrDefault(x => x.Id == aid); if (a == null) return Results.NotFound();
-    Validation.Activity(input, t); a.Day = input.Day; a.Time = input.Time; a.Title = input.Title.Trim(); a.Location = input.Location?.Trim() ?? ""; a.Description = input.Description?.Trim() ?? ""; a.Reason = input.Reason?.Trim() ?? ""; a.EstimatedCost = input.EstimatedCost; a.ParticipantIdsJson = JsonSerializer.Serialize(input.ParticipantIds);
+    Validation.Activity(input, t); a.Day = input.Day; a.Time = input.Time; a.Title = input.Title.Trim(); a.Location = input.Location?.Trim() ?? ""; a.Description = input.Description?.Trim() ?? ""; a.Reason = input.Reason?.Trim() ?? ""; a.EstimatedCost = input.EstimatedCost; a.ParticipantIdsJson = JsonSerializer.Serialize(input.ParticipantIds); a.Category = input.Category;
     Log(db, t, c, "Sửa hoạt động: " + a.Title); await db.SaveChangesAsync(); return Results.Ok();
 });
 api.MapDelete("/trips/{id}/activities/{aid}", async (string id, string aid, AppDb db, HttpContext c) =>
@@ -166,6 +169,7 @@ api.MapDelete("/trips/{id}/activities/{aid}", async (string id, string aid, AppD
     var t = await Load(db, id, Uid(c)); if (t == null) return Results.NotFound(); if (t.OwnerId != Uid(c)) return Results.Forbid();
     var a = t.Activities.SingleOrDefault(x => x.Id == aid); if (a == null) return Results.NotFound();
     if (t.Expenses.Any(x => x.ActivityId == aid)) return Results.Conflict(new { error = "Hoạt động đã có khoản chi; không xóa để giữ liên kết dữ liệu." });
+    if (t.CostPlans.Any(x => x.ActivityId == aid)) return Results.Conflict(new { error = "Hoạt động đã có khoản dự kiến liên kết." });
     db.Activities.Remove(a); await db.SaveChangesAsync(); return Results.Ok();
 });
 api.MapPost("/trips/{id}/activities/{aid}/feedback", async (string id, string aid, FeedbackInput input, AppDb db, HttpContext c) =>
@@ -178,17 +182,27 @@ api.MapPost("/trips/{id}/activities/{aid}/feedback", async (string id, string ai
 });
 api.MapPost("/trips/{id}/expenses", async (string id, ExpenseInput input, AppDb db, HttpContext c) =>
 {
+    using var tx = await BudgetEndpoints.Write(db);
     var t = await Load(db, id, Uid(c)); if (t == null) return Results.NotFound();
     Validation.Text(input.RequestId, "Mã thao tác", 100);
     var existing = t.Expenses.FirstOrDefault(x => x.RequestId == input.RequestId); if (existing != null) return Results.Ok(new { existing.Id });
     Validation.Amount(input.Amount); Validation.Participants(input.ParticipantIds, t);
+    BudgetEngine.ValidateMeta(input.Category, input.Day, input.Scope, input.ParticipantIds, t);
+    if (input.CostPlanId != null)
+    {
+        var plan = t.CostPlans.SingleOrDefault(p => p.Id == input.CostPlanId);
+        if (plan == null || input.Category != plan.Category || input.Day != plan.Day || input.Scope != plan.Scope || input.ActivityId != plan.ActivityId ||
+            !input.ParticipantIds.Order().SequenceEqual(BudgetEngine.Participants(plan.ParticipantIdsJson).Order()))
+            return Results.BadRequest(new { error = "Khoản thanh toán cần khớp khoản dự kiến và những người cùng chia." });
+    }
     if (t.Travelers.All(x => x.Id != input.PaidBy)) return Results.BadRequest(new { error = "Người ứng trả không thuộc chuyến đi." });
     if (input.ActivityId != null && t.Activities.All(x => x.Id != input.ActivityId)) return Results.BadRequest(new { error = "Hoạt động không thuộc chuyến đi." });
     var shares = input.CustomShares ?? Money.Split(input.Amount, input.ParticipantIds);
     if (shares.Count != input.ParticipantIds.Length || shares.Keys.Except(input.ParticipantIds).Any() || shares.Values.Any(x => x < 0 || x > Money.Max) || shares.Values.Sum() != input.Amount)
         return Results.BadRequest(new { error = "Tổng phần chia phải bằng số tiền khoản chi và đúng người được chọn." });
     if (t.Expenses.Count >= 1000) return Results.BadRequest(new { error = "Tối đa 1000 khoản chi." });
-    var e = new Expense { TripId = id, Title = Validation.Text(input.Title, "Tên khoản chi"), Amount = input.Amount, PaidBy = input.PaidBy, ActivityId = input.ActivityId, CreatedBy = Uid(c), RequestId = input.RequestId };
+    var e = new Expense { TripId = id, Title = Validation.Text(input.Title, "Tên khoản chi"), Amount = input.Amount, PaidBy = input.PaidBy, ActivityId = input.ActivityId, CreatedBy = Uid(c), RequestId = input.RequestId,
+        Category = input.Category, Day = input.Day, Scope = input.Scope, CostPlanId = input.CostPlanId };
     e.Shares = shares.Select(s => new ExpenseShare { ExpenseId = e.Id, TravelerId = s.Key, Amount = s.Value }).ToList();
     db.Expenses.Add(e); Log(db, t, c, "Thêm khoản chi: " + e.Title);
     try { await db.SaveChangesAsync(); }
@@ -199,14 +213,15 @@ api.MapPost("/trips/{id}/expenses", async (string id, ExpenseInput input, AppDb 
         if (duplicate == null) throw;
         return Results.Ok(new { duplicate.Id });
     }
-    return Results.Ok(new { e.Id });
+    await tx.CommitAsync(); return Results.Ok(new { e.Id });
 });
 api.MapDelete("/trips/{id}/expenses/{eid}", async (string id, string eid, AppDb db, HttpContext c) =>
 {
+    using var tx = await BudgetEndpoints.Write(db);
     var t = await Load(db, id, Uid(c)); if (t == null) return Results.NotFound(); var e = t.Expenses.SingleOrDefault(x => x.Id == eid); if (e == null) return Results.NotFound();
     if (t.OwnerId != Uid(c) && e.CreatedBy != Uid(c)) return Results.Forbid();
     if (t.Settlements.Count > 0) return Results.Conflict(new { error = "Đã có thanh toán. Hãy hoàn tác các thanh toán trước khi xóa khoản chi." });
-    db.Expenses.Remove(e); Log(db, t, c, "Xóa khoản chi: " + e.Title); await db.SaveChangesAsync(); return Results.Ok();
+    db.Expenses.Remove(e); Log(db, t, c, "Xóa khoản chi: " + e.Title); await db.SaveChangesAsync(); await tx.CommitAsync(); return Results.Ok();
 });
 api.MapPost("/trips/{id}/settlements", async (string id, SettlementInput input, AppDb db, HttpContext c) =>
 {
@@ -298,9 +313,7 @@ app.Run();
 static string Uid(HttpContext c) => c.User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 static Task SignIn(HttpContext c, Account user) => c.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
     new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, user.Id), new Claim(ClaimTypes.Name, user.Name), new Claim(ClaimTypes.Email, user.Email) }, CookieAuthenticationDefaults.AuthenticationScheme)));
-static Task<Trip?> Load(AppDb db, string id, string uid) => db.Trips.AsSplitQuery().Include(t => t.Travelers).Include(t => t.Activities).ThenInclude(a => a.Feedback)
-    .Include(t => t.Expenses).ThenInclude(e => e.Shares).Include(t => t.Settlements)
-    .SingleOrDefaultAsync(t => t.Id == id && (t.OwnerId == uid || db.Access.Any(a => a.TripId == id && a.AccountId == uid)));
+static Task<Trip?> Load(AppDb db, string id, string uid) => TripQueries.Load(db, id, uid);
 static object View(Trip t, HttpContext c)
 {
     var b = Money.Balances(t);
@@ -312,16 +325,18 @@ static object View(Trip t, HttpContext c)
         t.StartDate,
         t.Days,
         t.Budget,
+        t.BudgetVersion,
+        budgetState = t.CostPlans.OrderBy(x => x.Id).Select(x => new { x.Id, x.Version }),
         isOwner = t.OwnerId == Uid(c),
         inviteCode = t.OwnerId == Uid(c) ? t.InviteCode : null,
         travelers = t.Travelers,
-        activities = t.Activities.OrderBy(x => x.Day).ThenBy(x => x.Time).Select(a => new { a.Id, a.Day, a.Time, a.Title, a.Location, a.Description, a.Reason, a.EstimatedCost, a.Source, participantIds = JsonSerializer.Deserialize<string[]>(a.ParticipantIdsJson), feedback = a.Feedback.Select(f => new { f.Id, f.Author, f.Vote, f.Comment }) }),
+        activities = t.Activities.OrderBy(x => x.Day).ThenBy(x => x.Time).Select(a => new { a.Id, a.Day, a.Time, a.Title, a.Location, a.Description, a.Reason, a.EstimatedCost, a.Category, a.Source, participantIds = JsonSerializer.Deserialize<string[]>(a.ParticipantIdsJson), feedback = a.Feedback.Select(f => new { f.Id, f.Author, f.Vote, f.Comment }) }),
         expenses = t.Expenses.OrderByDescending(x => x.CreatedAt),
         t.Settlements,
         balances = b,
         transfers = Money.Transfers(b),
         spent = t.Expenses.Sum(x => x.Amount),
-        estimated = t.Activities.Sum(x => x.EstimatedCost)
+        estimated = BudgetEngine.Calculate(t).Planned
     };
 }
 static void SetTraveler(Traveler p, TravelerInput i)
@@ -330,5 +345,5 @@ static void SetTraveler(Traveler p, TravelerInput i)
     p.Name = Validation.Text(i.Name, "Tên người đi", 80); p.Age = i.Age; p.Interests = Validation.Text(i.Interests, "Sở thích", 500, true); p.Pace = i.Pace; p.WalkMinutes = i.WalkMinutes;
     p.Dietary = Validation.Text(i.Dietary, "Ăn uống", 500, true); p.Avoid = Validation.Text(i.Avoid, "Điều muốn tránh", 500, true);
 }
-static Activity ToActivity(string id, ActivityInput i, string source) => new() { TripId = id, Day = i.Day, Time = i.Time, Title = i.Title.Trim(), Location = i.Location?.Trim() ?? "", Description = i.Description?.Trim() ?? "", Reason = i.Reason?.Trim() ?? "", EstimatedCost = i.EstimatedCost, ParticipantIdsJson = JsonSerializer.Serialize(i.ParticipantIds), Source = source };
+static Activity ToActivity(string id, ActivityInput i, string source) => new() { TripId = id, Day = i.Day, Time = i.Time, Title = i.Title.Trim(), Location = i.Location?.Trim() ?? "", Description = i.Description?.Trim() ?? "", Reason = i.Reason?.Trim() ?? "", EstimatedCost = i.EstimatedCost, ParticipantIdsJson = JsonSerializer.Serialize(i.ParticipantIds), Source = source, Category = i.Category };
 static void Log(AppDb db, Trip t, HttpContext c, string action) => db.Audit.Add(new AuditEntry { TripId = t.Id, Actor = c.User.Identity!.Name!, Action = action });

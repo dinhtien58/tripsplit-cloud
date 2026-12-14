@@ -25,3 +25,13 @@ Kiểm thử tiền kiểm tra bảo toàn tổng, chênh lệch phần chia đ�
 - Toàn bộ màn hình bên trong bằng UI end-to-end; các luồng nghiệp vụ đã kiểm qua API.
 
 Kết quả Ubuntu trên GitHub Actions không thay cho kết quả Google Cloud. Không ghi pass cho GCP hoặc AI thật khi chưa có bằng chứng.
+
+## Smart Budget checkpoint
+
+Baseline trước sửa vẫn qua: build không warning/error, 3.008 kiểm tra tiền và 69 API checks. Một tiến trình preview cũ gây khóa file lúc đầu; đã dừng và chạy lại baseline, không sửa test để bỏ qua lỗi.
+
+Sau nâng cấp: 3.008 kiểm tra tiền được giữ; thêm 15 kiểm tra migration từ DB v1 có dữ liệu, 17 kiểm tra công thức ngân sách, 16 assertions nghiệp vụ ngân sách và tổng 114 API/status checks. Migration kiểm tra tiền, shares, settlements, password hash, mã mời, snapshot/backup, chạy lặp và restart. Test đồng thời kiểm tra một budget version chỉ được cập nhật một lần và hai request payment trùng chỉ tạo một Expense.
+
+Playwright desktop 1280×900 và mobile 390×844: tạo tài khoản và chuyến gia đình, thêm ba người, phân bổ, hủy form không ghi, tạo dự kiến, đặt cọc, thanh toán đủ, reload, xem phân bổ theo người và không overflow toàn trang; cả hai qua, không có pageerror. Ảnh và trace nằm trong test artifacts, không phải dữ liệu người dùng thật. Chỉ các luồng này được gọi là E2E đã kiểm chứng.
+
+`dotnet list ... --vulnerable --include-transitive` và `npm audit --audit-level=high`: không phát hiện advisory tại thời điểm chạy. CI bổ sung browser checks, targeted secret scan và Linux publish artifact; trạng thái CI/PR sẽ được ghi sau khi quan sát thực tế.

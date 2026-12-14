@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
+import { budgetScenarios } from './budget-scenarios.mjs';
 const root = resolve(import.meta.dirname, ".."),
   data = mkdtempSync(join(tmpdir(), "tripsplit-test-"));
 const base = "http://127.0.0.1:5197";
@@ -279,6 +280,7 @@ try {
   assert.equal(chat.source, "database");
   assert.equal(chat.readOnly, true);
   checks += 2;
+  const budgetTrip=await budgetScenarios({owner:a,guest,stranger,base});
   // Restart with the same data directory; DB and encrypted login session must survive.
   await stop();
   launch();
@@ -288,6 +290,10 @@ try {
   assert.equal(result.travelers.length, 3);
   assert.equal((await a.session()).user.email, "owner@example.test");
   checks += 3;
+  const persistedBudget=await a.request('/api/trips/'+budgetTrip.id+'/budget');
+  assert.equal(persistedBudget.actual,budgetTrip.actual);
+  assert.equal(persistedBudget.version,2);
+  checks+=2;
   await stranger.request(p, "GET", undefined, 404);
   console.log(
     `PASS: ${checks} API/security/persistence checks. DB survives restart; session survives restart; cross-trip access denied.`,
