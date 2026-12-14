@@ -17,3 +17,18 @@ Activity API thêm `category` tùy chọn, mặc định `activities`. Trip GET 
 Danh mục: `transport`, `lodging`, `food`, `activities`, `shopping`, `other`. Scope: `shared`, `personal`. Dimension: `day` (key là số ngày dạng chuỗi), `member` (Traveler ID), `category` (mã danh mục).
 
 HTTP 400: input sai; 401: chưa đăng nhập; 403: sai vai trò; 404: chuyến/tài nguyên không tồn tại hoặc không được xem; 409: stale version hoặc thay đổi vi phạm liên kết dữ liệu.
+
+## Smart Itinerary
+
+| Method | Path sau `/api/trips/{id}` | Quyền / payload |
+| --- | --- | --- |
+| GET | `/itinerary` | Thành viên; version, issues, source, strategies |
+| POST | `/activities/{aid}/lock` | Chủ nhóm; `{locked,version}`; tăng Activity.Version |
+| PUT | `/itinerary/order` | Thành viên; `{version,items:[{id,day}]}` đầy đủ mọi Activity; giữ giờ |
+| POST | `/activities/{aid}/copy` | Thành viên; `{day,time,endTime,version}` với version lịch; bỏ booking/khóa/tài chính |
+| POST | `/itinerary/proposals` | Thành viên; `{strategy}` economy/balanced/experience/relaxed/family; tạo preview, không đổi lịch |
+| POST | `/itinerary/proposals/{pid}/apply` | Chỉ người tạo còn quyền chuyến; version/fingerprint/24h; áp dụng một lần |
+
+Activity POST/PUT cũ thêm `endTime,travelMinutes,restMinutes,notes,bookingInfo,status,kind,fixedRole,locked,version,openingTime,closingTime,hoursSource,hoursConfirmed`. Trường mới có mặc định tương thích. Edit cần version hiện tại; client v1 chỉ được edit khi Activity.Version vẫn 1. Không đổi trạng thái khóa bằng PUT; dùng endpoint riêng. Trip GET trả ItineraryVersion và toàn bộ metadata mới. API ghi vẫn yêu cầu CSRF; đề xuất/apply giới hạn 60 request/5 phút/tài khoản, không dùng quota Gemini.
+
+Chi tiết ràng buộc và giới hạn: [SMART_ITINERARY.md](SMART_ITINERARY.md). `/plan` cũ vẫn tạo thêm hoạt động, `/itinerary/proposals` sắp xếp các hoạt động đã có; cả hai cần xác nhận.

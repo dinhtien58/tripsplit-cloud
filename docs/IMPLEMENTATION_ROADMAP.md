@@ -9,8 +9,8 @@ Baseline: commit `2f0c886`; clean worktree on `main`. Audit and baseline tests p
 | Phase | Module | Initial status | Current status | Evidence / next requirement |
 | --- | --- | --- | --- | --- |
 | 0 | Audit / roadmap | NOT STARTED | DONE | `AUDIT.md`; unchanged baseline: build, 3,008 money assertions, 69 API checks |
-| 1 | Smart Budget | PARTIAL | PARTIAL | Implementation/local acceptance passed; PR and remote CI/merge pending |
-| 2 | Smart Itinerary / fixed activities | PARTIAL | NOT STARTED | Existing day list; no lock/duration/conflict engine yet |
+| 1 | Smart Budget | PARTIAL | DONE | [PR #1](https://github.com/dinhtien58/tripsplit-cloud/pull/1), all Ubuntu backend/browser checks passed; merged `33c76c8` |
+| 2 | Smart Itinerary / fixed activities | PARTIAL | PARTIAL | Implementation/local gate passed on `feature/smart-itinerary`; awaiting remote PR checks and merge |
 | 3 | Google Maps | NOT STARTED | NOT STARTED | Isolated provider; no billable calls without approval |
 | 4 | AI Travel Agent | PARTIAL | PARTIAL | Existing Gemini draft and read-only chat; live key missing |
 | 5 | Receipt Scanner | NOT STARTED | NOT STARTED | Private upload + confirmation required |
@@ -20,7 +20,7 @@ Baseline: commit `2f0c886`; clean worktree on `main`. Audit and baseline tests p
 | 9 | Checklist | NOT STARTED | NOT STARTED | Templates, assignment and personal/group visibility |
 | 10 | Recap | PARTIAL | PARTIAL | Existing settlement CSV retained |
 | 11 | TripSync / MQTT | NOT STARTED | NOT STARTED | Authenticated local broker, events after DB commit |
-| 12 | UI/PWA | PARTIAL | PARTIAL | Responsive UI exists; no SW/manifest or full browser test |
+| 12 | UI/PWA | PARTIAL | PARTIAL | Budget/itinerary responsive E2E passed; no SW/manifest or full product browser coverage |
 | 13 | Security/performance | PARTIAL | PARTIAL | Authentication, CSRF, trip scope and idempotency exist |
 | 14 | Cloud readiness | PARTIAL | PARTIAL | Existing startup/systemd/backup; no restore/update/rollback |
 | 15 | CI/CD | PARTIAL | PARTIAL | Existing Ubuntu build and deployment smoke; CD not configured |
@@ -40,4 +40,12 @@ Build, existing regressions, new behavior tests, legacy DB upgrade and restart, 
 
 ## Smart Budget checkpoint
 
-Local gate passed: zero compiler warnings/errors; 3,008 original money assertions, 15 populated-legacy migration checks, 17 budget formula checks, 16 budget scenario assertions and 114 API checks. Desktop/mobile browser flows both passed, including Cancel, deposit/full payment and reload. NuGet and npm audits reported no known vulnerable packages at the time checked. Source still needs successful remote PR checks and merge before phase 1 is DONE.
+Local and remote gates passed: zero compiler warnings/errors; 3,008 original money assertions, 15 populated-legacy migration checks, 17 budget formula checks, 16 budget scenario assertions and 114 API checks at that phase. Desktop/mobile browser flows both passed. PR #1 merged after both Ubuntu verify/browser checks succeeded; phase 1 DONE. Later test totals below supersede earlier checkpoint counts.
+
+## Smart Itinerary checkpoint — 15 December 2026
+
+New modules: ItineraryEngine, ItineraryEndpoints and itinerary.js; versioned migration SmartItinerary. Timeline/calendar/list, desktop drag/mobile buttons, day moves/copy, owner lock, entered-time conflict detection and five explicit-confirmation proposals. No map routing, live provider or financial ledger changes.
+
+Local gates: zero build warnings/errors; 3,008 money, 20 migration, 17 budget formula, 36 itinerary unit assertions; 16 budget + 32 itinerary scenario assertions and 170 HTTP/status/persistence checks; all 4 browser tests passed. No-key behavior and restart checked. Diff reviewed, awaiting remote CI before merge. Detail: SMART_ITINERARY, API, DATABASE, UAT_SCENARIOS and VALIDATION.
+
+Next independent module is Google Maps integration abstraction/configuration/UI/mock tests, then the AI agent and remaining product modules in the requested order. These are not blocked by missing keys; only live provider validation is. GCP credentials/cost approval remain a blocker for actual deployment, not for code work. Main must remain healthy at each checkpoint.

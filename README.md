@@ -23,6 +23,7 @@
 - Trợ lý đọc DB theo từ khóa, hoặc Gemini trả lời từ dữ liệu được phép xem. Trợ lý không tự viết SQL hoặc thay đổi giao dịch.
 - Nhật ký thay đổi; tự tải cập nhật mỗi 15 giây khi không nhập liệu. Đây là polling, không phải SignalR.
 - Smart Budget: phân bổ tổng/ngày/người/danh mục, tách chi chung/cá nhân, quản lý dự kiến và đặt cọc/thanh toán, cảnh báo và ước tính cuối chuyến bằng quy tắc xác định. Xem [công thức và giới hạn](docs/SMART_BUDGET.md).
+- Smart Itinerary: Timeline/Lịch theo ngày/Danh sách, kéo thả và chuyển ngày, sao chép, giờ kết thúc/di chuyển/nghỉ, khóa mốc cố định, phát hiện xung đột và so sánh 5 phương án trước khi xác nhận. Dùng dữ liệu người dùng nhập, chưa có tuyến đường Maps. Xem [quy tắc và giới hạn](docs/SMART_ITINERARY.md).
 
 ## Chạy cục bộ
 

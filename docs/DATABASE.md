@@ -59,3 +59,7 @@ Khoản chi cũ được phân loại `other`, `shared`, ngày 1; đây là mặ
 CostPlan là khoản dự kiến, không phải khoản nợ. Expense có thể gắn CostPlan; các payment statuses suy ra từ tổng Expense gắn plan. Khoản dự kiến gắn Activity thay thế estimate của Activity khi tính dashboard, tránh tính hai lần. Hạn mức theo ngày/người/danh mục là các chiều phân bổ độc lập, mỗi chiều không vượt tổng ngân sách.
 
 Rollback ứng dụng về v1 có thể đọc các cột cũ và bỏ qua cột mới, nhưng không nên ghi dữ liệu bằng phiên bản cũ sau khi đã dùng chức năng mới. Rollback có dữ liệu phải dùng backup được kiểm tra trong môi trường riêng; không chạy `Down` hoặc xóa bảng để phục hồi tự động. Backup cùng VM không chống mất toàn bộ VM.
+
+## Smart Itinerary migration
+
+`20261214165942_SmartItinerary` thêm Trip.ItineraryVersion, metadata/thời gian/khóa/phiên bản của Activity, ItineraryProposals có index TripId + CreatedAt. Hoạt động cũ mặc định planned/activity/none/version 1/unlocked, chưa có giờ kết thúc và báo rõ khi dùng giả định 60 phút. Không sửa các bảng tiền. Test nâng trực tiếp v1 → hiện tại và SmartBudget → hiện tại giữ caps/CostPlan version/requestId, cùng online backup trước nâng cấp và restart.

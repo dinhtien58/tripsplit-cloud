@@ -963,6 +963,13 @@ legend {
   font-weight: 650;
   padding: 0 6px;
 }
+.activity-card { background:white; border:1px solid var(--line); border-radius:16px; padding:20px; margin-bottom:16px; }
+.activity-card[draggable=true] { cursor:grab; }
+.activity-card.inactive { opacity:.72; border-style:dashed; }
+.itinerary-calendar { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }
+.calendar-item { display:flex; flex-direction:column; text-align:left; width:100%; padding:12px; margin-top:12px; background:var(--light); color:var(--ink); border-radius:10px; }
+.calendar-item small { color:var(--muted); }
+.view-switch { margin-bottom:14px; }
 @media (max-width: 950px) {
   .hero {
     gap: 30px;
