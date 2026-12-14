@@ -49,3 +49,7 @@ New modules: ItineraryEngine, ItineraryEndpoints and itinerary.js; versioned mig
 Local and Ubuntu gates passed: zero build warnings/errors; 3,008 money, 20 migration, 17 budget formula, 36 itinerary unit assertions; 16 budget + 32 itinerary scenario assertions and 173 HTTP/status/persistence checks; all 4 browser tests passed. No-key behavior and restart checked. [PR CI](https://github.com/dinhtien58/tripsplit-cloud/actions/runs/49346220170) passed before merge. [Released v1.2.0 Linux smoke](https://github.com/dinhtien58/tripsplit-cloud/actions/runs/49346874314) passed Nginx/systemd/backup/restart. Detail: SMART_ITINERARY, API, DATABASE, UAT_SCENARIOS and VALIDATION.
 
 Next independent module is Google Maps integration abstraction/configuration/UI/mock tests, then the AI agent and remaining product modules in the requested order. These are not blocked by missing keys; only live provider validation is. GCP credentials/cost approval remain a blocker for actual deployment, not for code work. Main must remain healthy at each checkpoint.
+
+## Local Gemini reliability fix
+
+Local model override and a real demo draft succeeded with gemini-flash-lite-latest after the previous default returned 404. Subsequent user-reported 503 prompted bounded same-model retries for 502/503/504, a shared timeout, status-specific errors, and 19 mock regression assertions. See GEMINI_SETUP.md. The default is updated; the full AI agent remains PARTIAL. Provider availability cannot be guaranteed by local retries.

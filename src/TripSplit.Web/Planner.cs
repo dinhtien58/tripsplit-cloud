@@ -9,30 +9,64 @@ public class Planner(IHttpClientFactory clients, IConfiguration config)
     public static ActivityInput DraftActivity(ActivityInput a) => new(a.Day, a.Time, a.Title, a.Location, a.Description, a.Reason, a.EstimatedCost, a.ParticipantIds);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public bool Configured => !string.IsNullOrWhiteSpace(config["Ai:ApiKey"]);
-    public string Model => config["Ai:Model"] ?? "gemini-2.5-flash";
+    public string Model => config["Ai:Model"] ?? "gemini-flash-lite-latest";
 
     public async Task<string> Ask(string system, object data, bool json, CancellationToken ct)
     {
         if (!Configured) throw new InvalidOperationException("Chưa cấu hình khóa Gemini trên máy chủ. Bạn vẫn có thể lập lịch thủ công hoặc dùng bản gợi ý theo quy tắc.");
-        using var req = new HttpRequestMessage(HttpMethod.Post,
-            $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(Model)}:generateContent");
-        req.Headers.Add("x-goog-api-key", config["Ai:ApiKey"]);
-        req.Content = JsonContent.Create(new
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(70));
+        try
         {
-            systemInstruction = new { parts = new[] { new { text = system } } },
-            contents = new[] { new { role = "user", parts = new[] { new { text = JsonSerializer.Serialize(data, Json) } } } },
-            generationConfig = json ? (object)new { responseMimeType = "application/json", maxOutputTokens = 8192 }
-                : new { maxOutputTokens = 2048 }
-        });
-        using var response = await clients.CreateClient("ai").SendAsync(req, ct);
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"Dịch vụ AI chưa xử lý được yêu cầu (HTTP {(int)response.StatusCode}). Kiểm tra model, hạn mức hoặc thử lại. Không có lịch trình nào bị thay đổi.");
-        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-        if (!doc.RootElement.TryGetProperty("candidates", out var candidates) || candidates.GetArrayLength() == 0)
-            throw new InvalidOperationException("AI không trả kết quả. Vui lòng sửa yêu cầu hoặc thử lại.");
-        var answer = string.Concat(candidates[0].GetProperty("content").GetProperty("parts").EnumerateArray()
-            .Where(x => x.TryGetProperty("text", out _)).Select(x => x.GetProperty("text").GetString()));
-        return answer.Length > 40_000 ? throw new InvalidOperationException("Kết quả AI quá dài.") : answer;
+            var client = clients.CreateClient("ai");
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Post,
+                    $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(Model)}:generateContent");
+                req.Headers.Add("x-goog-api-key", config["Ai:ApiKey"]);
+                req.Content = JsonContent.Create(new
+                {
+                    systemInstruction = new { parts = new[] { new { text = system } } },
+                    contents = new[] { new { role = "user", parts = new[] { new { text = JsonSerializer.Serialize(data, Json) } } } },
+                    generationConfig = json ? (object)new { responseMimeType = "application/json", maxOutputTokens = 8192 }
+                        : new { maxOutputTokens = 2048 }
+                });
+                using var response = await client.SendAsync(req, deadline.Token);
+                var status = (int)response.StatusCode;
+                if (status is 502 or 503 or 504 && attempt < 2)
+                {
+                    var retryAfter = response.Headers.RetryAfter;
+                    var delay = retryAfter?.Delta ?? (retryAfter?.Date is DateTimeOffset date ? date - DateTimeOffset.UtcNow : TimeSpan.FromSeconds(1 << attempt));
+                    // A long provider cooldown ends this request rather than retrying early.
+                    if (delay <= TimeSpan.FromSeconds(8))
+                    {
+                        response.Dispose();
+                        await Task.Delay(TimeSpan.FromMilliseconds(Math.Max(0, delay.TotalMilliseconds) + Random.Shared.Next(50, 251)), deadline.Token);
+                        continue;
+                    }
+                }
+                if (!response.IsSuccessStatusCode)
+                    throw new InvalidOperationException(status switch
+                    {
+                        502 or 503 or 504 => "Gemini tạm thời chưa sẵn sàng hoặc quá tải (HTTP " + status + "). Vui lòng thử lại sau ít phút hoặc bỏ chọn Gemini để dùng khung theo quy tắc. Không có lịch trình nào bị thay đổi.",
+                        404 => "Model Gemini không khả dụng (HTTP 404). Cần kiểm tra cấu hình Ai__Model trên máy chủ. Không có lịch trình nào bị thay đổi.",
+                        429 => "Gemini đã giới hạn yêu cầu hoặc hạn mức (HTTP 429). Vui lòng kiểm tra quota và thử lại sau. Không có lịch trình nào bị thay đổi.",
+                        401 or 403 => "Gemini từ chối quyền truy cập (HTTP " + status + "). Cần kiểm tra khóa và quyền của project. Không có lịch trình nào bị thay đổi.",
+                        _ => $"Dịch vụ AI chưa xử lý được yêu cầu (HTTP {status}). Không có lịch trình nào bị thay đổi."
+                    });
+                using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(deadline.Token));
+                if (!doc.RootElement.TryGetProperty("candidates", out var candidates) || candidates.GetArrayLength() == 0)
+                    throw new InvalidOperationException("AI không trả kết quả. Vui lòng sửa yêu cầu hoặc thử lại.");
+                var answer = string.Concat(candidates[0].GetProperty("content").GetProperty("parts").EnumerateArray()
+                    .Where(x => x.TryGetProperty("text", out _)).Select(x => x.GetProperty("text").GetString()));
+                return answer.Length > 40_000 ? throw new InvalidOperationException("Kết quả AI quá dài.") : answer;
+            }
+            throw new InvalidOperationException("Gemini chưa sẵn sàng. Hãy thử lại sau.");
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        { throw new InvalidOperationException("Gemini phản hồi quá chậm. Vui lòng thử lại sau. Không có lịch trình nào bị thay đổi."); }
+        catch (HttpRequestException)
+        { throw new InvalidOperationException("Không kết nối được Gemini. Vui lòng thử lại sau. Không có lịch trình nào bị thay đổi."); }
     }
 
     public async Task<List<ActivityInput>> Generate(Trip t, PlanInput input, CancellationToken ct)

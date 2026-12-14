@@ -31,3 +31,4 @@ Console.WriteLine($"PASS: {count} money assertions, including 1000 randomized ca
 await MigrationChecks.Run();
 BudgetChecks.Run();
 ItineraryChecks.Run();
+await AiChecks.Run();
