@@ -1,4 +1,4 @@
-﻿import { test, expect } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 
 test('fixed booking, copy, list movement, comparison and explicit apply',async({page},info)=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -66,4 +66,3 @@ test('fixed booking, copy, list movement, comparison and explicit apply',async({
   expect(errors).toEqual([]);
   await page.screenshot({path:info.outputPath('itinerary.png'),fullPage:true});
 });
-
