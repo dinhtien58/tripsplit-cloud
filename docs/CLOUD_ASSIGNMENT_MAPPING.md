@@ -5,7 +5,7 @@ Nguồn đã đọc: BaiTap_GoogleCloud.docx, PowerPoint bài tập 18 slide, t�
 | Tiêu chí | Đã có | Còn thiếu / trạng thái |
 | --- | --- | --- |
 | Compute Engine, Linux VM, External IP | create-vm.sh, startup.sh, cấu hình Ubuntu/Nginx/systemd | BLOCKED triển khai thật: chưa có project, xác thực và phê duyệt chi phí |
-| Web deployment và IaaS | App .NET 10 tự chứa, Linux release, CI Ubuntu và smoke Nginx/systemd/backup trước đây | Chưa có URL VM, reboot/kiểm chứng External IP trên GCP |
+| Web deployment và IaaS | App .NET 10 tự chứa, v1.2.0 Linux release; [smoke Nginx/systemd/backup/restart](https://github.com/dinhtien58/tripsplit-cloud/actions/runs/49346874314) thành công | Chưa có URL VM, reboot/kiểm chứng External IP trên GCP |
 | DB persistence | SQLite ngoài publish, migration có backup, dữ liệu và cookie sống qua restart | Có kiểm thử local/CI; chưa có minh chứng persistent disk GCP |
 | Hai phương án lưu trữ | SQLite trên VM, phân tích managed DB trong bài thu hoạch | Chưa triển khai phương án managed; cần xác nhận có bắt buộc thực hành cả hai |
 | MQTT Pub/Sub, telemetry | Chưa có triển khai | NOT STARTED; full Word có nội dung này, chưa thể tuyên bố hoàn thành toàn bộ |

@@ -7,6 +7,7 @@
 ## Trạng thái triển khai
 
 - Source, kiểm thử và gói triển khai Linux: có trong repository / Releases.
+- Checkpoint hiện tại: [v1.2.0](https://github.com/dinhtien58/tripsplit-cloud/releases/tag/v1.2.0), Smart Budget + Smart Itinerary đã merge; [tiến độ toàn phạm vi](docs/IMPLEMENTATION_ROADMAP.md).
 - Google Cloud Compute Engine: **chưa xác nhận triển khai**. Cần Project ID, billing và quyền triển khai; không coi localhost hoặc GitHub là website cloud hoàn thiện.
 - Gemini: tích hợp backend đã có; cần cấu hình API key và model còn được tài khoản hỗ trợ. Không có key thì giao diện ghi rõ chế độ theo quy tắc / tra cứu DB, không giả làm AI.
 - MQTT: chưa triển khai; xem [đối chiếu yêu cầu](docs/REQUIREMENTS.md).
