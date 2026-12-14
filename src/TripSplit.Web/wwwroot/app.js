@@ -304,29 +304,7 @@ function person(id) {
     },
   );
 }
-function plan() {
-  const t = S.trip;
-  $("#trip-content").innerHTML =
-    `<div class="section-head"><div><h2>Hành trình có chỗ cho tất cả</h2><p class="muted small">Chi phí trong lịch là dự kiến cho cả hoạt động, chưa được tính vào sổ chi tiêu.</p></div><div class="actions">${button("Tạo đề xuất", "generate", "soft")}${button("+ Hoạt động", "activity")}</div></div><div class="notice warning">Giá, giờ mở cửa và thời gian di chuyển chưa được xác minh trực tuyến. Hãy kiểm tra trước khi đi. Nguồn gợi ý luôn được ghi rõ.</div>${
-      t.activities.length
-        ? Array.from({ length: t.days }, (_, i) => i + 1)
-            .map(
-              (day) =>
-                `<h3 class="day-title"><span class="day-dot">${day}</span>Ngày ${day}</h3>${
-                  t.activities
-                    .filter((a) => a.day === day)
-                    .map(
-                      (a) =>
-                        `<article class="activity"><div class="time">${esc(a.time)}</div><div class="activity-body"><div class="activity-title"><div><h3>${esc(a.title)}</h3><p class="muted">⌖ ${esc(a.location || "Chưa chọn địa điểm")}</p></div><span class="tag ${a.source === "gemini" ? "orange" : ""}">${a.source === "gemini" ? "Gợi ý Gemini" : a.source === "rules" ? "Khung theo quy tắc" : "Tự lên lịch"}</span></div><p>${esc(a.description)}</p>${a.reason ? `<p class="muted">Vì sao phù hợp: ${esc(a.reason)}</p>` : ""}<p class="small"><strong>${money(a.estimatedCost)}</strong> dự kiến · ${a.participantIds.map(who).map(esc).join(", ")}</p>${a.feedback.map((f) => `<div class="feedback"><strong>${esc(f.author)}</strong> · ${f.vote === "like" ? "Thích hoạt động" : "Muốn điều chỉnh"}${f.comment ? " — " + esc(f.comment) : ""}</div>`).join("")}<div class="actions">${button("Ghi khoản chi", "expense", "small", `data-id="${a.id}"`)}${button("Góp ý", "feedback", "secondary small", `data-id="${a.id}"`)}${button("Sửa", "activity", "secondary small", `data-id="${a.id}"`)}${t.isOwner ? button("Xóa", "delete-activity", "danger small", `data-id="${a.id}"`) : ""}</div></div></article>`,
-                    )
-                    .join("") ||
-                  '<p class="muted small">Chưa có hoạt động cho ngày này.</p>'
-                }`,
-            )
-            .join("")
-        : `<div class="empty"><div class="empty-icon">⌖</div><h3>Hãy cùng phác thảo hành trình</h3><p>Thêm hồ sơ người đi, sau đó tạo đề xuất hoặc thêm hoạt động thủ công.</p>${button("Tạo bản đề xuất", "generate")}</div>`
-    }`;
-}
+function plan() { return ItineraryUI.render(); }
 function activity(id) {
   if (!S.trip.travelers.length) return toast("Thêm hồ sơ người đi trước nhé.");
   const a = S.trip.activities.find((x) => x.id === id) || {
@@ -341,7 +319,7 @@ function activity(id) {
   };
   openModal(
     id ? "Chỉnh sửa hoạt động" : "Thêm trải nghiệm",
-    `<form>${field("Tên hoạt động", "title", a.title, "text", 'required maxlength="200"')}<div class="form-row">${field("Ngày thứ", "day", a.day, "number", `required min="1" max="${S.trip.days}" step="1"`)}${field("Thời gian", "time", a.time, "time", "required")}</div>${field("Địa điểm", "location", a.location, "text", 'maxlength="300"')}${area("Mô tả", "description", a.description, 'maxlength="2000"')}${field("Vì sao phù hợp với nhóm", "reason", a.reason, "text", 'maxlength="1500"')}${field("Chi phí dự kiến toàn hoạt động (VND)", "estimatedCost", a.estimatedCost, "number", 'required min="0" max="1000000000000" step="1"')}${BudgetUI.selectCategory(a.category || "activities")}${checks(a.participantIds)}${end()}`,
+    `<form>${field("Tên hoạt động", "title", a.title, "text", 'required maxlength="200"')}<div class="form-row">${field("Ngày thứ", "day", a.day, "number", `required min="1" max="${S.trip.days}" step="1"`)}${field("Thời gian", "time", a.time, "time", "required")}</div>${field("Địa điểm", "location", a.location, "text", 'maxlength="300"')}${area("Mô tả", "description", a.description, 'maxlength="2000"')}${field("Vì sao phù hợp với nhóm", "reason", a.reason, "text", 'maxlength="1500"')}${field("Chi phí dự kiến toàn hoạt động (VND)", "estimatedCost", a.estimatedCost, "number", 'required min="0" max="1000000000000" step="1"')}${BudgetUI.selectCategory(a.category || "activities")}${ItineraryUI.extraForm(a,!!id)}${checks(a.participantIds)}${end()}`,
     async (f) => {
       await api(
         `/trips/${S.trip.id}/activities${id ? "/" + id : ""}`,
@@ -351,6 +329,10 @@ function activity(id) {
           day: Number(f.get("day")),
           estimatedCost: Number(f.get("estimatedCost")),
           category: f.get("category"),
+          endTime:f.get('endTime'), travelMinutes:Number(f.get('travelMinutes')), restMinutes:Number(f.get('restMinutes')),
+          notes:f.get('notes'), bookingInfo:f.get('bookingInfo'), status:f.get('status'), kind:f.get('kind'), fixedRole:f.get('fixedRole'),
+          locked:id?Boolean(a.locked):f.has('locked'), version:id?a.version:null,
+          openingTime:f.get('openingTime'), closingTime:f.get('closingTime'), hoursSource:f.get('hoursSource'), hoursConfirmed:f.has('hoursConfirmed'),
           participantIds: f.getAll("participants"),
         },
       );

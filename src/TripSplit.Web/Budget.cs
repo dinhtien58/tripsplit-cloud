@@ -37,7 +37,7 @@ public static class BudgetEngine
     {
         var commitments = t.CostPlans.OrderBy(x => x.Day).ThenBy(x => x.CreatedAt).Select(p => Commitment(p, t)).ToList();
         // A cost plan linked to an activity supersedes that activity's estimate, never adds it twice.
-        var estimates = t.Activities.Where(a => t.CostPlans.All(p => p.ActivityId != a.Id))
+        var estimates = t.Activities.Where(a => ItineraryEngine.Active(a) && t.CostPlans.All(p => p.ActivityId != a.Id))
             .Select(a => (a.Day, a.Category, Amount: a.EstimatedCost, Ids: Participants(a.ParticipantIdsJson)))
             .Concat(t.CostPlans.Select(p => (p.Day, p.Category, Amount: p.Amount, Ids: Participants(p.ParticipantIdsJson)))).ToList();
         var actual = t.Expenses.Sum(e => e.Amount); var planned = estimates.Sum(e => e.Amount);

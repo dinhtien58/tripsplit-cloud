@@ -5,6 +5,8 @@ namespace TripSplit;
 
 public class Planner(IHttpClientFactory clients, IConfiguration config)
 {
+    // Generated suggestions may describe activities, never assert locks/bookings or verified sources.
+    public static ActivityInput DraftActivity(ActivityInput a) => new(a.Day, a.Time, a.Title, a.Location, a.Description, a.Reason, a.EstimatedCost, a.ParticipantIds);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public bool Configured => !string.IsNullOrWhiteSpace(config["Ai:ApiKey"]);
     public string Model => config["Ai:Model"] ?? "gemini-2.5-flash";
@@ -50,13 +52,13 @@ public class Planner(IHttpClientFactory clients, IConfiguration config)
                 t.Days,
                 t.Budget,
                 t.Travelers,
-                existing = t.Activities.Select(x => new { x.Title, x.Day, feedback = x.Feedback.Select(f => new { f.Vote, f.Comment }) }),
+                existing = t.Activities.Select(x => new { x.Title, x.Day, x.Time, x.EndTime, x.Status, x.Locked, x.FixedRole, feedback = x.Feedback.Select(f => new { f.Vote, f.Comment }) }),
                 instructions = input.Instructions
             }, true, ct);
         try
         {
             using var doc = JsonDocument.Parse(text);
-            var list = doc.RootElement.GetProperty("activities").Deserialize<List<ActivityInput>>(Json) ?? [];
+            var list = (doc.RootElement.GetProperty("activities").Deserialize<List<ActivityInput>>(Json) ?? []).Select(DraftActivity).ToList();
             if (list.Count == 0 || list.Count > 45) throw new ArgumentException("Số hoạt động AI không hợp lệ.");
             foreach (var a in list) Validation.Activity(a, t);
             if (list.Sum(x => x.EstimatedCost) > t.Budget) throw new ArgumentException("Đề xuất AI vượt ngân sách. Hãy yêu cầu lịch trình tiết kiệm hơn.");
@@ -110,5 +112,6 @@ public static class Validation
         if (a.Day < 1 || a.Day > t.Days || !TimeOnly.TryParseExact(a.Time, "HH:mm", out _)) throw new ArgumentException("Ngày hoặc giờ hoạt động không hợp lệ.");
         Amount(a.EstimatedCost, true); Participants(a.ParticipantIds, t);
         if (!BudgetEngine.Categories.ContainsKey(a.Category ?? "")) throw new ArgumentException("Danh mục hoạt động không hợp lệ.");
+        ItineraryEngine.Validate(a);
     }
 }

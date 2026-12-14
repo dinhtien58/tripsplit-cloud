@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 import { budgetScenarios } from './budget-scenarios.mjs';
+import { itineraryScenarios } from './itinerary-scenarios.mjs';
 const root = resolve(import.meta.dirname, ".."),
   data = mkdtempSync(join(tmpdir(), "tripsplit-test-"));
 const base = "http://127.0.0.1:5197";
@@ -281,6 +282,7 @@ try {
   assert.equal(chat.readOnly, true);
   checks += 2;
   const budgetTrip=await budgetScenarios({owner:a,guest,stranger,base});
+  const itineraryTrip=await itineraryScenarios({owner:a,guest,stranger});
   // Restart with the same data directory; DB and encrypted login session must survive.
   await stop();
   launch();
@@ -293,6 +295,10 @@ try {
   const persistedBudget=await a.request('/api/trips/'+budgetTrip.id+'/budget');
   assert.equal(persistedBudget.actual,budgetTrip.actual);
   assert.equal(persistedBudget.version,2);
+  checks+=2;
+  const persistedItinerary=await a.request('/api/trips/'+itineraryTrip.id);
+  assert.equal(persistedItinerary.activities.find(a=>a.id===itineraryTrip.anchor).locked,true);
+  assert.ok(persistedItinerary.activities.some(a=>a.status==='deferred'));
   checks+=2;
   await stranger.request(p, "GET", undefined, 404);
   console.log(

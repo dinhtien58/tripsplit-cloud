@@ -30,3 +30,4 @@ foreach (var ids in new[] { Array.Empty<string>(), new[] { "a", "a" } })
 Console.WriteLine($"PASS: {count} money assertions, including 1000 randomized cases and settlement round trip.");
 await MigrationChecks.Run();
 BudgetChecks.Run();
+ItineraryChecks.Run();

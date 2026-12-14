@@ -35,6 +35,8 @@ builder.Services.AddRateLimiter(o =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(5), QueueLimit = 0 }));
     o.AddPolicy("ai", c => RateLimitPartition.GetFixedWindowLimiter(c.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 6, Window = TimeSpan.FromMinutes(5), QueueLimit = 0 }));
+    o.AddPolicy("itinerary", c => RateLimitPartition.GetFixedWindowLimiter(c.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(5), QueueLimit = 0 }));
 });
 builder.Services.Configure<ForwardedHeadersOptions>(o => o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 128 * 1024);
@@ -55,6 +57,7 @@ app.Use(async (ctx, next) =>
     try { await next(); }
     catch (BadHttpRequestException ex) { ctx.Response.StatusCode = ex.StatusCode; await ctx.Response.WriteAsJsonAsync(new { error = "Dữ liệu gửi lên sai định dạng hoặc vượt giới hạn." }); }
     catch (ArgumentException ex) { ctx.Response.StatusCode = 400; await ctx.Response.WriteAsJsonAsync(new { error = ex.Message }); }
+    catch (ConflictException ex) { ctx.Response.StatusCode = 409; await ctx.Response.WriteAsJsonAsync(new { error = ex.Message }); }
     catch (AntiforgeryValidationException) { ctx.Response.StatusCode = 400; await ctx.Response.WriteAsJsonAsync(new { error = "Phiên xác thực đã thay đổi. Hãy tải lại trang." }); }
     catch (InvalidOperationException ex)
     { ctx.Response.StatusCode = 422; await ctx.Response.WriteAsJsonAsync(new { error = ex.Message.Contains("AI") || ex.Message.Contains("Gemini") ? ex.Message : "Không thể thực hiện thao tác. Hãy tải lại dữ liệu." }); }
@@ -100,6 +103,7 @@ app.MapPost("/api/auth/login", async (AuthInput input, AppDb db, PasswordHasher<
 app.MapPost("/api/auth/logout", async (HttpContext c) => { await c.SignOutAsync(); return Results.Ok(); }).RequireAuthorization();
 var api = app.MapGroup("/api").RequireAuthorization();
 api.MapBudget();
+api.MapItinerary();
 api.MapGet("/trips", async (AppDb db, HttpContext c) =>
 {
     var uid = Uid(c);
@@ -154,31 +158,41 @@ api.MapDelete("/trips/{id}/travelers/{pid}", async (string id, string pid, AppDb
 });
 api.MapPost("/trips/{id}/activities", async (string id, ActivityInput input, AppDb db, HttpContext c) =>
 {
+    using var tx = await BudgetEndpoints.Write(db);
     var t = await Load(db, id, Uid(c)); if (t == null) return Results.NotFound();
     Validation.Activity(input, t); if (t.Activities.Count >= 100) return Results.BadRequest(new { error = "Tối đa 100 hoạt động." });
-    var a = ToActivity(id, input, "manual"); db.Activities.Add(a); Log(db, t, c, "Thêm hoạt động: " + a.Title); await db.SaveChangesAsync(); return Results.Ok(new { a.Id });
+    if (input.Locked && t.OwnerId != Uid(c)) return Results.Forbid();
+    var a = ToActivity(id, input, "manual"); a.SortOrder = t.Activities.Count; db.Activities.Add(a); t.ItineraryVersion++;
+    Log(db, t, c, "Thêm hoạt động: " + a.Title); await db.SaveChangesAsync(); await tx.CommitAsync(); return Results.Ok(new { a.Id });
 });
 api.MapPut("/trips/{id}/activities/{aid}", async (string id, string aid, ActivityInput input, AppDb db, HttpContext c) =>
 {
+    using var tx = await BudgetEndpoints.Write(db);
     var t = await Load(db, id, Uid(c)); if (t == null) return Results.NotFound(); var a = t.Activities.SingleOrDefault(x => x.Id == aid); if (a == null) return Results.NotFound();
-    Validation.Activity(input, t); a.Day = input.Day; a.Time = input.Time; a.Title = input.Title.Trim(); a.Location = input.Location?.Trim() ?? ""; a.Description = input.Description?.Trim() ?? ""; a.Reason = input.Reason?.Trim() ?? ""; a.EstimatedCost = input.EstimatedCost; a.ParticipantIdsJson = JsonSerializer.Serialize(input.ParticipantIds); a.Category = input.Category;
-    Log(db, t, c, "Sửa hoạt động: " + a.Title); await db.SaveChangesAsync(); return Results.Ok();
+    Validation.Activity(input, t); ItineraryEngine.CheckEdit(t, a, input);
+    a.Day = input.Day; a.Time = input.Time; a.Title = input.Title.Trim(); a.Location = input.Location?.Trim() ?? ""; a.Description = input.Description?.Trim() ?? ""; a.Reason = input.Reason?.Trim() ?? ""; a.EstimatedCost = input.EstimatedCost; a.ParticipantIdsJson = JsonSerializer.Serialize(input.ParticipantIds); a.Category = input.Category;
+    ItineraryEngine.Set(a, input); a.Version++; t.ItineraryVersion++;
+    Log(db, t, c, "Sửa hoạt động: " + a.Title); await db.SaveChangesAsync(); await tx.CommitAsync(); return Results.Ok();
 });
 api.MapDelete("/trips/{id}/activities/{aid}", async (string id, string aid, AppDb db, HttpContext c) =>
 {
+    using var tx = await BudgetEndpoints.Write(db);
     var t = await Load(db, id, Uid(c)); if (t == null) return Results.NotFound(); if (t.OwnerId != Uid(c)) return Results.Forbid();
     var a = t.Activities.SingleOrDefault(x => x.Id == aid); if (a == null) return Results.NotFound();
+    if (a.Locked) return Results.Conflict(new { error = "Chủ nhóm cần mở khóa trước khi xóa hoạt động." });
     if (t.Expenses.Any(x => x.ActivityId == aid)) return Results.Conflict(new { error = "Hoạt động đã có khoản chi; không xóa để giữ liên kết dữ liệu." });
     if (t.CostPlans.Any(x => x.ActivityId == aid)) return Results.Conflict(new { error = "Hoạt động đã có khoản dự kiến liên kết." });
-    db.Activities.Remove(a); await db.SaveChangesAsync(); return Results.Ok();
+    db.Activities.Remove(a); t.ItineraryVersion++; await db.SaveChangesAsync(); await tx.CommitAsync(); return Results.Ok();
 });
 api.MapPost("/trips/{id}/activities/{aid}/feedback", async (string id, string aid, FeedbackInput input, AppDb db, HttpContext c) =>
 {
+    using var tx = await BudgetEndpoints.Write(db);
     var t = await Load(db, id, Uid(c)); if (t == null) return Results.NotFound(); var a = t.Activities.SingleOrDefault(x => x.Id == aid); if (a == null) return Results.NotFound();
     if (!new[] { "like", "change" }.Contains(input.Vote)) return Results.BadRequest(new { error = "Phản hồi không hợp lệ." });
     var f = a.Feedback.SingleOrDefault(x => x.AccountId == Uid(c));
     if (f == null) { f = new Feedback { ActivityId = aid, AccountId = Uid(c), Author = c.User.Identity!.Name! }; db.Feedback.Add(f); }
-    f.Vote = input.Vote; f.Comment = Validation.Text(input.Comment, "Phản hồi", 500, true); await db.SaveChangesAsync(); return Results.Ok();
+    f.Vote = input.Vote; f.Comment = Validation.Text(input.Comment, "Phản hồi", 500, true); t.ItineraryVersion++;
+    await db.SaveChangesAsync(); await tx.CommitAsync(); return Results.Ok();
 });
 api.MapPost("/trips/{id}/expenses", async (string id, ExpenseInput input, AppDb db, HttpContext c) =>
 {
@@ -255,19 +269,21 @@ api.MapPost("/trips/{id}/plan", async (string id, PlanInput input, AppDb db, Htt
 }).RequireRateLimiting("ai");
 api.MapPost("/trips/{id}/plan/{draftId}/apply", async (string id, string draftId, AppDb db, HttpContext c) =>
 {
+    using var transaction = await BudgetEndpoints.Write(db);
     var t = await Load(db, id, Uid(c)); if (t == null) return Results.NotFound();
     var uid = Uid(c);
     var draft = await db.Drafts.SingleOrDefaultAsync(x => x.Id == draftId && x.TripId == id && x.AccountId == uid); if (draft == null) return Results.NotFound();
     if (draft.Applied) return Results.Conflict(new { error = "Bản đề xuất đã được áp dụng." });
     if (draft.CreatedAt < DateTime.UtcNow.AddHours(-24)) return Results.Conflict(new { error = "Đề xuất đã cũ. Hãy tạo lại từ hồ sơ hiện tại." });
-    var list = JsonSerializer.Deserialize<List<ActivityInput>>(draft.Json)!;
+    var list = JsonSerializer.Deserialize<List<ActivityInput>>(draft.Json)!.Select(Planner.DraftActivity).ToList();
     foreach (var a in list) Validation.Activity(a, t);
     if (t.Activities.Count + list.Count > 100) return Results.BadRequest(new { error = "Tổng lịch trình vượt 100 hoạt động." });
     // Atomic conditional update prevents applying one draft twice under concurrency.
-    using var transaction = await db.Database.BeginTransactionAsync();
     var changed = await db.Drafts.Where(x => x.Id == draft.Id && !x.Applied).ExecuteUpdateAsync(s => s.SetProperty(x => x.Applied, true));
     if (changed == 0) return Results.Conflict(new { error = "Bản đề xuất đã được áp dụng." });
-    db.Activities.AddRange(list.Select(a => ToActivity(id, a, draft.Source))); Log(db, t, c, "Áp dụng đề xuất lịch trình: " + draft.Source);
+    var offset = t.Activities.Count;
+    db.Activities.AddRange(list.Select((input, index) => { var activity = ToActivity(id, input, draft.Source); activity.SortOrder = offset + index; return activity; }));
+    t.ItineraryVersion++; Log(db, t, c, "Áp dụng đề xuất lịch trình: " + draft.Source);
     await db.SaveChangesAsync(); await transaction.CommitAsync(); return Results.Ok();
 });
 api.MapPost("/trips/{id}/chat", async (string id, ChatInput input, AppDb db, HttpContext c, Planner planner, CancellationToken ct) =>
@@ -284,7 +300,7 @@ api.MapPost("/trips/{id}/chat", async (string id, ChatInput input, AppDb db, Htt
                 question = message,
                 trip = new { t.Name, t.Destination, t.Days, t.Budget },
                 travelers = t.Travelers,
-                activities = t.Activities.Select(a => new { a.Day, a.Time, a.Title, a.Location, a.EstimatedCost }),
+                activities = t.Activities.Select(a => new { a.Day, a.Time, a.EndTime, a.Title, a.Location, a.EstimatedCost, a.Status, a.Locked, a.FixedRole }),
                 spent = t.Expenses.Sum(x => x.Amount),
                 balances,
                 transfers
@@ -299,7 +315,7 @@ api.MapPost("/trips/{id}/chat", async (string id, ChatInput input, AppDb db, Htt
         else if (n.Contains("ai") || n.Contains("người") || n.Contains("thành viên") || n.Contains("hồ sơ"))
             answer = t.Travelers.Count == 0 ? "Chuyến đi chưa có hồ sơ người đi." : string.Join("\n", t.Travelers.Select(p => $"{p.Name}, {p.Age} tuổi; thích {p.Interests}; đi bộ tối đa {p.WalkMinutes} phút/lượt; ăn uống: {p.Dietary}."));
         else if (n.Contains("lịch") || n.Contains("hoạt động") || n.Contains("ngày"))
-            answer = t.Activities.Count == 0 ? "Chưa có lịch trình. Bạn có thể thêm thủ công hoặc tạo bản đề xuất." : string.Join("\n", t.Activities.OrderBy(x => x.Day).ThenBy(x => x.Time).Select(a => $"Ngày {a.Day}, {a.Time}: {a.Title} — {a.Location}."));
+            answer = t.Activities.Count == 0 ? "Chưa có lịch trình. Bạn có thể thêm thủ công hoặc tạo bản đề xuất." : string.Join("\n", t.Activities.OrderBy(x => x.Day).ThenBy(x => x.Time).Select(a => $"Ngày {a.Day}, {a.Time}–{a.EndTime}: {a.Title} — {a.Location}; trạng thái {a.Status}{(a.Locked ? "; đã khóa" : "")}."));
         else answer = "Tôi đang ở chế độ tra cứu DB theo từ khóa, chưa dùng AI. Bạn có thể hỏi: Nhóm có những ai? Lịch trình thế nào? Ai cần trả tiền? Muốn thay đổi dữ liệu, hãy dùng biểu mẫu tương ứng.";
     }
     return Results.Ok(new { answer, source = input.UseAi ? "gemini" : "database", readOnly = true });
@@ -326,11 +342,14 @@ static object View(Trip t, HttpContext c)
         t.Days,
         t.Budget,
         t.BudgetVersion,
+        t.ItineraryVersion,
         budgetState = t.CostPlans.OrderBy(x => x.Id).Select(x => new { x.Id, x.Version }),
         isOwner = t.OwnerId == Uid(c),
         inviteCode = t.OwnerId == Uid(c) ? t.InviteCode : null,
         travelers = t.Travelers,
-        activities = t.Activities.OrderBy(x => x.Day).ThenBy(x => x.Time).Select(a => new { a.Id, a.Day, a.Time, a.Title, a.Location, a.Description, a.Reason, a.EstimatedCost, a.Category, a.Source, participantIds = JsonSerializer.Deserialize<string[]>(a.ParticipantIdsJson), feedback = a.Feedback.Select(f => new { f.Id, f.Author, f.Vote, f.Comment }) }),
+        activities = t.Activities.OrderBy(x => x.Day).ThenBy(x => x.Time).Select(a => new { a.Id, a.Day, a.Time, a.Title, a.Location, a.Description, a.Reason, a.EstimatedCost, a.Category, a.Source,
+            a.EndTime, a.TravelMinutes, a.RestMinutes, a.Notes, a.BookingInfo, a.Status, a.Kind, a.FixedRole, a.Locked, a.SortOrder, a.Version,
+            a.OpeningTime, a.ClosingTime, a.HoursSource, a.HoursConfirmed, participantIds = JsonSerializer.Deserialize<string[]>(a.ParticipantIdsJson), feedback = a.Feedback.Select(f => new { f.Id, f.Author, f.Vote, f.Comment }) }),
         expenses = t.Expenses.OrderByDescending(x => x.CreatedAt),
         t.Settlements,
         balances = b,
@@ -345,5 +364,9 @@ static void SetTraveler(Traveler p, TravelerInput i)
     p.Name = Validation.Text(i.Name, "Tên người đi", 80); p.Age = i.Age; p.Interests = Validation.Text(i.Interests, "Sở thích", 500, true); p.Pace = i.Pace; p.WalkMinutes = i.WalkMinutes;
     p.Dietary = Validation.Text(i.Dietary, "Ăn uống", 500, true); p.Avoid = Validation.Text(i.Avoid, "Điều muốn tránh", 500, true);
 }
-static Activity ToActivity(string id, ActivityInput i, string source) => new() { TripId = id, Day = i.Day, Time = i.Time, Title = i.Title.Trim(), Location = i.Location?.Trim() ?? "", Description = i.Description?.Trim() ?? "", Reason = i.Reason?.Trim() ?? "", EstimatedCost = i.EstimatedCost, ParticipantIdsJson = JsonSerializer.Serialize(i.ParticipantIds), Source = source, Category = i.Category };
+static Activity ToActivity(string id, ActivityInput i, string source)
+{
+    var activity = new Activity { TripId = id, Day = i.Day, Time = i.Time, Title = i.Title.Trim(), Location = i.Location?.Trim() ?? "", Description = i.Description?.Trim() ?? "", Reason = i.Reason?.Trim() ?? "", EstimatedCost = i.EstimatedCost, ParticipantIdsJson = JsonSerializer.Serialize(i.ParticipantIds), Source = source, Category = i.Category, Locked = i.Locked };
+    ItineraryEngine.Set(activity, i); return activity;
+}
 static void Log(AppDb db, Trip t, HttpContext c, string action) => db.Audit.Add(new AuditEntry { TripId = t.Id, Actor = c.User.Identity!.Name!, Action = action });

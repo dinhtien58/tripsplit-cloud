@@ -19,6 +19,7 @@ public class Trip
     public int Days { get; set; } = 3;
     public long Budget { get; set; }
     public int BudgetVersion { get; set; }
+    public int ItineraryVersion { get; set; }
     public string InviteCode { get; set; } = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12));
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public List<Traveler> Travelers { get; set; } = [];
@@ -61,6 +62,21 @@ public class Activity
     public string Category { get; set; } = "activities";
     public string ParticipantIdsJson { get; set; } = "[]";
     public string Source { get; set; } = "manual";
+    public string EndTime { get; set; } = "";
+    public int TravelMinutes { get; set; }
+    public int RestMinutes { get; set; }
+    public string Notes { get; set; } = "";
+    public string BookingInfo { get; set; } = "";
+    public string Status { get; set; } = "planned";
+    public string Kind { get; set; } = "activity";
+    public string FixedRole { get; set; } = "none";
+    public bool Locked { get; set; }
+    public int SortOrder { get; set; }
+    public int Version { get; set; } = 1;
+    public string OpeningTime { get; set; } = "";
+    public string ClosingTime { get; set; } = "";
+    public string HoursSource { get; set; } = "";
+    public bool HoursConfirmed { get; set; }
     public List<Feedback> Feedback { get; set; } = [];
 }
 public class Feedback
@@ -131,6 +147,19 @@ public class BudgetAllocation
     public string Key { get; set; } = "";
     public long Amount { get; set; }
 }
+public class ItineraryProposal
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string TripId { get; set; } = "";
+    public string AccountId { get; set; } = "";
+    public string Strategy { get; set; } = "balanced";
+    public string Fingerprint { get; set; } = "";
+    public int BaseVersion { get; set; }
+    public string Json { get; set; } = "[]";
+    public string Summary { get; set; } = "";
+    public bool Applied { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
 public class CostPlan
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -163,6 +192,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<AuditEntry> Audit => Set<AuditEntry>();
     public DbSet<BudgetAllocation> BudgetAllocations => Set<BudgetAllocation>();
     public DbSet<CostPlan> CostPlans => Set<CostPlan>();
+    public DbSet<ItineraryProposal> ItineraryProposals => Set<ItineraryProposal>();
     protected override void OnModelCreating(ModelBuilder m)
     {
         m.Entity<Account>().HasIndex(x => x.Email).IsUnique();
@@ -192,12 +222,16 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         m.Entity<CostPlan>().HasOne<Activity>().WithMany().HasForeignKey(x => x.ActivityId).OnDelete(DeleteBehavior.Restrict);
         m.Entity<Expense>().HasOne<CostPlan>().WithMany().HasForeignKey(x => x.CostPlanId).OnDelete(DeleteBehavior.Restrict);
         m.Entity<Expense>().HasIndex(x => new { x.TripId, x.Day, x.Category });
+        m.Entity<ItineraryProposal>().HasOne<Trip>().WithMany().HasForeignKey(x => x.TripId);
+        m.Entity<ItineraryProposal>().HasIndex(x => new { x.TripId, x.CreatedAt });
     }
 }
 public record AuthInput(string Email, string Password, string? Name);
 public record TripInput(string Name, string Destination, string StartDate, int Days, long Budget);
 public record TravelerInput(string Name, int Age, string Interests, string Pace, int WalkMinutes, string Dietary, string Avoid);
-public record ActivityInput(int Day, string Time, string Title, string Location, string Description, string Reason, long EstimatedCost, string[] ParticipantIds, string Category = "activities");
+public record ActivityInput(int Day, string Time, string Title, string Location, string Description, string Reason, long EstimatedCost, string[] ParticipantIds, string Category = "activities",
+    string EndTime = "", int TravelMinutes = 0, int RestMinutes = 0, string Notes = "", string BookingInfo = "", string Status = "planned", string Kind = "activity", string FixedRole = "none", bool Locked = false,
+    int? Version = null, string OpeningTime = "", string ClosingTime = "", string HoursSource = "", bool HoursConfirmed = false);
 public record ExpenseInput(string Title, long Amount, string PaidBy, string[] ParticipantIds, Dictionary<string, long>? CustomShares, string? ActivityId, string RequestId, string Category = "other", int Day = 1, string Scope = "shared", string? CostPlanId = null);
 public record SettlementInput(string FromId, string ToId, long Amount, string RequestId);
 public record FeedbackInput(string Vote, string Comment);
@@ -208,3 +242,11 @@ public record Transfer(string FromId, string From, string ToId, string To, long 
 public record AllocationInput(string Dimension, string Key, long Amount);
 public record BudgetInput(long Total, int Version, List<AllocationInput> Allocations);
 public record CostPlanInput(string Title, long Amount, int Day, string Category, string Scope, string[] ParticipantIds, string? ActivityId, string Notes, string RequestId, int Version = 1);
+public record ActivityLockInput(bool Locked, int Version);
+public record ActivityMoveInput(string Id, int Day);
+public record ItineraryOrderInput(int Version, List<ActivityMoveInput> Items);
+public record ActivityCopyInput(int Day, string Time, string EndTime, int Version);
+public record ProposalInput(string Strategy);
+public record ScheduleChange(string ActivityId, int Day, string Time, string EndTime, bool Included, string Explanation);
+public record ScheduleIssue(string Code, string Severity, int Day, string[] ActivityIds, string Message);
+public class ConflictException(string message) : Exception(message);

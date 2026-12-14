@@ -35,3 +35,8 @@ Sau nâng cấp: 3.008 kiểm tra tiền được giữ; thêm 15 kiểm tra mig
 Playwright desktop 1280×900 và mobile 390×844: tạo tài khoản và chuyến gia đình, thêm ba người, phân bổ, hủy form không ghi, tạo dự kiến, đặt cọc, thanh toán đủ, reload, xem phân bổ theo người và không overflow toàn trang; cả hai qua, không có pageerror. Ảnh và trace nằm trong test artifacts, không phải dữ liệu người dùng thật. Chỉ các luồng này được gọi là E2E đã kiểm chứng.
 
 `dotnet list ... --vulnerable --include-transitive` và `npm audit --audit-level=high`: không phát hiện advisory tại thời điểm chạy. CI bổ sung browser checks, targeted secret scan và Linux publish artifact; trạng thái CI/PR sẽ được ghi sau khi quan sát thực tế.
+## Smart Itinerary — 15/12/2026
+
+Local build: 0 warnings, 0 errors. Giữ 3.008 money assertions, 17 budget formula assertions và 16 budget scenario assertions. Hiện có 20 checks nâng cấp/backup/restart từ v1 và từ SmartBudget; 36 itinerary unit assertions và 32 itinerary UAT assertions; tổng 173 API/status/persistence checks. Browser: 4/4 qua trên desktop và mobile, hai bài budget + hai bài itinerary; kéo thả desktop, chuyển ngày, giờ kết thúc, notes, copy không nhân booking, preview không ghi lịch, áp dụng và reload. Không có pageerror hoặc overflow trang; đã xem ảnh mobile. Các số đếm thuộc các tầng khác nhau, không cộng thành một tỷ lệ chất lượng.
+
+Code tài chính Money.cs không thay đổi. Các test dùng DB tạm và nguồn demo được ghi rõ; không gọi Maps, Gemini hoặc tạo GCP resource. Trạng thái remote PR/CI được ghi ở roadmap sau khi quan sát thực tế. Module khác và việc triển khai Google Cloud còn theo roadmap, không được suy ra là hoàn thành từ kết quả này.

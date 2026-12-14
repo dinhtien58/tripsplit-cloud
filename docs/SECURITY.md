@@ -21,3 +21,8 @@ Form helper buttons explicitly use `type=button`; Cancel cannot accidentally sub
 ## Remaining limitations
 
 HTTPS/domain and GCP deployment are unconfigured. No account recovery, MFA, invite revocation/rotation, or global abuse controls have been claimed. Existing full-trip endpoints are bounded by per-trip limits but not paginated. AI privacy minimization and broader agent capabilities remain separate work. Do not use absence of current audit findings as a guarantee that all security issues are resolved.
+## Itinerary extension
+
+Membership được kiểm tra trước mọi itinerary route. Chỉ owner khóa/mở khóa; proposal gắn trip + creator, hết hạn và có fingerprint chống áp dụng từ trạng thái cũ. Giao dịch BEGIN IMMEDIATE và revision chặn ghi đè đồng thời. Nội dung ghi chú/booking/nguồn được escape khi hiển thị; giờ mở cửa chỉ chấp nhận nguồn HTTPS khi xác nhận. Đây không phải bộ xác minh nội dung URL. Không fetch URL người dùng nên không thêm SSRF surface. Proposal được giữ tối đa 50/người/chuyến, rate limit 60/5 phút.
+
+Generated draft bị giới hạn lại các trường mô tả trước khi lưu và áp dụng. AI không thể tự gửi `locked`, `confirmed`, booking, mốc đến/rời hoặc nguồn giờ mở cửa được xác nhận qua mass assignment các trường mới. Unit regression bao phủ metadata không đáng tin này; chưa phải kiểm thử Gemini thật.
