@@ -4,13 +4,13 @@ Status vocabulary: DONE = implemented and verified against the stated criteria; 
 
 ## Current checkpoint
 
-Baseline: commit `2f0c886`; clean worktree on `main`. Audit and baseline tests precede product changes. Existing local preview was stopped to release a Windows build lock; no user data removed.
+Audit baseline: commit `2f0c886`, initially clean on `main`. Current application release: v1.2.0 at `79e675b`, Smart Budget and Smart Itinerary merged after CI. Local preview was stopped during build work to release a Windows file lock; no user data removed.
 
 | Phase | Module | Initial status | Current status | Evidence / next requirement |
 | --- | --- | --- | --- | --- |
 | 0 | Audit / roadmap | NOT STARTED | DONE | `AUDIT.md`; unchanged baseline: build, 3,008 money assertions, 69 API checks |
 | 1 | Smart Budget | PARTIAL | DONE | [PR #1](https://github.com/dinhtien58/tripsplit-cloud/pull/1), all Ubuntu backend/browser checks passed; merged `33c76c8` |
-| 2 | Smart Itinerary / fixed activities | PARTIAL | PARTIAL | Implementation/local gate passed on `feature/smart-itinerary`; awaiting remote PR checks and merge |
+| 2 | Smart Itinerary / fixed activities | PARTIAL | DONE | [PR #2](https://github.com/dinhtien58/tripsplit-cloud/pull/2), all verify/browser checks succeeded; merged `79e675b` |
 | 3 | Google Maps | NOT STARTED | NOT STARTED | Isolated provider; no billable calls without approval |
 | 4 | AI Travel Agent | PARTIAL | PARTIAL | Existing Gemini draft and read-only chat; live key missing |
 | 5 | Receipt Scanner | NOT STARTED | NOT STARTED | Private upload + confirmation required |
@@ -22,9 +22,9 @@ Baseline: commit `2f0c886`; clean worktree on `main`. Audit and baseline tests p
 | 11 | TripSync / MQTT | NOT STARTED | NOT STARTED | Authenticated local broker, events after DB commit |
 | 12 | UI/PWA | PARTIAL | PARTIAL | Budget/itinerary responsive E2E passed; no SW/manifest or full product browser coverage |
 | 13 | Security/performance | PARTIAL | PARTIAL | Authentication, CSRF, trip scope and idempotency exist |
-| 14 | Cloud readiness | PARTIAL | PARTIAL | Existing startup/systemd/backup; no restore/update/rollback |
-| 15 | CI/CD | PARTIAL | PARTIAL | Existing Ubuntu build and deployment smoke; CD not configured |
-| 16 | Assignment mapping | PARTIAL | PARTIAL | Original DOCX/PPTX available in parent workspace; no GCP VM yet |
+| 14 | Cloud readiness | PARTIAL | PARTIAL | v1.2.0 Nginx/systemd/backup/restart smoke passed; repeatable Windows packaging corrected; no restore/update/rollback automation |
+| 15 | CI/CD | PARTIAL | PARTIAL | Backend/browser/security/migration/publish CI passes; CD/WIF not configured |
+| 16 | Assignment mapping | PARTIAL | PARTIAL | CLOUD_ASSIGNMENT_MAPPING + original DOCX/PPTX read; no GCP VM/MQTT evidence yet |
 
 ## Work order
 
@@ -46,6 +46,6 @@ Local and remote gates passed: zero compiler warnings/errors; 3,008 original mon
 
 New modules: ItineraryEngine, ItineraryEndpoints and itinerary.js; versioned migration SmartItinerary. Timeline/calendar/list, desktop drag/mobile buttons, day moves/copy, owner lock, entered-time conflict detection and five explicit-confirmation proposals. No map routing, live provider or financial ledger changes.
 
-Local gates: zero build warnings/errors; 3,008 money, 20 migration, 17 budget formula, 36 itinerary unit assertions; 16 budget + 32 itinerary scenario assertions and 173 HTTP/status/persistence checks; all 4 browser tests passed. No-key behavior and restart checked. Diff reviewed, awaiting remote CI before merge. Detail: SMART_ITINERARY, API, DATABASE, UAT_SCENARIOS and VALIDATION.
+Local and Ubuntu gates passed: zero build warnings/errors; 3,008 money, 20 migration, 17 budget formula, 36 itinerary unit assertions; 16 budget + 32 itinerary scenario assertions and 173 HTTP/status/persistence checks; all 4 browser tests passed. No-key behavior and restart checked. [PR CI](https://github.com/dinhtien58/tripsplit-cloud/actions/runs/49346220170) passed before merge. [Released v1.2.0 Linux smoke](https://github.com/dinhtien58/tripsplit-cloud/actions/runs/49346874314) passed Nginx/systemd/backup/restart. Detail: SMART_ITINERARY, API, DATABASE, UAT_SCENARIOS and VALIDATION.
 
 Next independent module is Google Maps integration abstraction/configuration/UI/mock tests, then the AI agent and remaining product modules in the requested order. These are not blocked by missing keys; only live provider validation is. GCP credentials/cost approval remain a blocker for actual deployment, not for code work. Main must remain healthy at each checkpoint.
