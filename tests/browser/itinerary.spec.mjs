@@ -19,6 +19,12 @@ test('fixed booking, copy, list movement, comparison and explicit apply',async({
   const card=id=>page.locator(`[data-activity-id="${id}"]`);
   await expect(card(flight.id).getByRole('button',{name:'Xóa',exact:true})).toBeDisabled();
   await expect(card(flight.id).getByText('Đặt chỗ: DEMO-ONLY')).toBeVisible();
+  await card(view.id).getByRole('button',{name:'Khóa',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Xác nhận',exact:true}).click();
+  await expect(card(view.id).getByRole('button',{name:'Xóa',exact:true})).toBeDisabled();
+  await card(view.id).getByRole('button',{name:'Mở khóa',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Xác nhận',exact:true}).click();
+  await expect(card(view.id).getByRole('button',{name:'Xóa',exact:true})).toBeEnabled();
   await page.getByRole('button',{name:'Lịch theo ngày',exact:true}).click();
   await expect(page.locator('.itinerary-calendar').getByText('Ga Đà Lạt — demo',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Timeline',exact:true}).click();

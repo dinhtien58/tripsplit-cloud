@@ -23,6 +23,9 @@ export async function itineraryScenarios({ owner, guest, stranger }) {
   await guest.request(p+'/activities/'+outbound.id+'/lock','POST',{locked:false,version:1},403);
   await stranger.request(p+'/activities/'+outbound.id+'/lock','POST',{locked:false,version:1},404);
   await guest.request(p+'/activities','POST',{...base,locked:true},403);
+  await owner.request(p+'/activities/'+view.id+'/lock','POST',{locked:true,version:1});
+  await owner.request(p+'/activities/'+view.id+'/lock','POST',{locked:false,version:1},409);
+  await owner.request(p+'/activities/'+view.id+'/lock','POST',{locked:false,version:2});
   await owner.request(p+'/activities/'+outbound.id,'PUT',{...outbound,time:'07:00'},409);
   await owner.request(p+'/activities/'+outbound.id,'DELETE',undefined,409);
   await owner.request(p+'/activities','POST',{...base,endTime:'08:00'},400);

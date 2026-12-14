@@ -46,6 +46,6 @@ Local and remote gates passed: zero compiler warnings/errors; 3,008 original mon
 
 New modules: ItineraryEngine, ItineraryEndpoints and itinerary.js; versioned migration SmartItinerary. Timeline/calendar/list, desktop drag/mobile buttons, day moves/copy, owner lock, entered-time conflict detection and five explicit-confirmation proposals. No map routing, live provider or financial ledger changes.
 
-Local gates: zero build warnings/errors; 3,008 money, 20 migration, 17 budget formula, 36 itinerary unit assertions; 16 budget + 32 itinerary scenario assertions and 170 HTTP/status/persistence checks; all 4 browser tests passed. No-key behavior and restart checked. Diff reviewed, awaiting remote CI before merge. Detail: SMART_ITINERARY, API, DATABASE, UAT_SCENARIOS and VALIDATION.
+Local gates: zero build warnings/errors; 3,008 money, 20 migration, 17 budget formula, 36 itinerary unit assertions; 16 budget + 32 itinerary scenario assertions and 173 HTTP/status/persistence checks; all 4 browser tests passed. No-key behavior and restart checked. Diff reviewed, awaiting remote CI before merge. Detail: SMART_ITINERARY, API, DATABASE, UAT_SCENARIOS and VALIDATION.
 
 Next independent module is Google Maps integration abstraction/configuration/UI/mock tests, then the AI agent and remaining product modules in the requested order. These are not blocked by missing keys; only live provider validation is. GCP credentials/cost approval remain a blocker for actual deployment, not for code work. Main must remain healthy at each checkpoint.

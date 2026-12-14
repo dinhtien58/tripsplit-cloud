@@ -33,4 +33,4 @@ Migration `20261214165942_SmartItinerary` thêm metadata và bảng ItineraryPro
 
 ## Minh chứng
 
-36 assertions về mốc/chiến lược/ràng buộc/công thức; 32 itinerary UAT assertions và HTTP authorization/version checks trong bộ 170 API checks; 2 bài itinerary browser trên desktop/mobile, gồm kéo thả desktop, form metadata, sao chép sạch, chuyển ngày, preview không đổi lịch, xác nhận và reload. Budget và 3.008 money regressions vẫn được giữ.
+36 assertions về mốc/chiến lược/ràng buộc/công thức; 32 itinerary UAT assertions và HTTP authorization/version checks trong bộ 173 API checks; 2 bài itinerary browser trên desktop/mobile, gồm kéo thả desktop, form metadata, sao chép sạch, chuyển ngày, preview không đổi lịch, xác nhận và reload. Budget và 3.008 money regressions vẫn được giữ.
