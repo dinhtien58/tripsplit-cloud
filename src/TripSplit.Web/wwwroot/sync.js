@@ -6,7 +6,11 @@ const TripSync={
     if(this.tripId===id)return;this.close();this.tripId=id;
     if(!window.EventSource)return;
     this.source=new EventSource(`/api/trips/${id}/events`);
-    this.source.addEventListener('ready',event=>{this.last=Math.max(this.last,Number(event.lastEventId)||0);});
+    this.source.addEventListener('ready',event=>{
+      this.last=Math.max(this.last,Number(event.lastEventId)||0);
+      // Reconcile the snapshot/subscribe gap, including reconnects after an offline period.
+      this.pending=true;clearTimeout(this.timer);this.timer=setTimeout(()=>this.flush(),250);
+    });
     this.source.addEventListener('trip-update',event=>{
       const sequence=Number(event.lastEventId);if(this.tripId!==id || sequence<=this.last)return;
       this.last=sequence;this.pending=true;clearTimeout(this.timer);this.timer=setTimeout(()=>this.flush(),250);

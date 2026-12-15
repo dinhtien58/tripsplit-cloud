@@ -1,6 +1,5 @@
 import {spawnSync} from 'node:child_process';
 import {mkdirSync,writeFileSync,copyFileSync,existsSync,readFileSync} from 'node:fs';
-import {createConnection} from 'node:net';
 import {resolve} from 'node:path';
 import {randomBytes} from 'node:crypto';
 const root=resolve(import.meta.dirname,'..'),dir=resolve(root,'.tools/mqtt-local'),configDir=resolve(dir,'config');
@@ -16,8 +15,9 @@ const image='eclipse-mosquitto:2.0.22';
 run(['run','--rm','--entrypoint','mosquitto_passwd','-v',configDir+':/mosquitto/config',image,'-b','-c','/mosquitto/config/passwords','tripsplit-app',credentials.app]);
 run(['run','--rm','--entrypoint','mosquitto_passwd','-v',configDir+':/mosquitto/config',image,'-b','/mosquitto/config/passwords','tripsplit-observer',credentials.observer]);
 // The password utility runs as container root. Restore host ownership and allow only the broker group to read.
-if(process.platform!=='win32')run(['run','--rm','--user','0','--entrypoint','sh','-v',configDir+':/mosquitto/config',image,'-c',
-  `chown ${process.getuid()}:1883 /mosquitto/config/passwords /mosquitto/config/acl && chmod 640 /mosquitto/config/passwords /mosquitto/config/acl`]);
+const configOwner=process.platform==='win32'?1883:process.getuid();
+run(['run','--rm','--user','0','--entrypoint','sh','-v',configDir+':/mosquitto/config',image,'-c',
+  `chown ${configOwner}:1883 /mosquitto/config/passwords /mosquitto/config/acl && chmod 640 /mosquitto/config/passwords /mosquitto/config/acl`]);
 const check=spawnSync('docker',['inspect','tripsplit-mqtt-local'],{encoding:'utf8',windowsHide:true});
 if(check.status===0){
   const existing=JSON.parse(check.stdout)[0],source=existing.Mounts.find(m=>m.Destination==='/mosquitto/config')?.Source;
@@ -32,8 +32,9 @@ run(['run','-d','--name','tripsplit-mqtt-local','--user','1883:1883','--entrypoi
   '-v',configDir+':/mosquitto/config:ro','-v','tripsplit-mqtt-local-data:/mosquitto/data',image,'-c','/mosquitto/config/mosquitto.conf']);
 let ready=false;const deadline=Date.now()+30000;
 while(Date.now()<deadline){
-  ready=await new Promise(resolve=>{const socket=createConnection({host:'127.0.0.1',port:18883});socket.setTimeout(500);socket.once('connect',()=>{socket.destroy();resolve(true);});socket.once('error',()=>resolve(false));socket.once('timeout',()=>{socket.destroy();resolve(false);});});
+  const probe=spawnSync('docker',['exec','tripsplit-mqtt-local','mosquitto_pub','-h','127.0.0.1','-p','1883','-u','tripsplit-app','-P',credentials.app,'-t','tripsplit/trips/health/events','-m','{}','-q','1'],{encoding:'utf8',windowsHide:true,timeout:3000});
+  ready=probe.status===0;
   if(ready)break;await new Promise(resolve=>setTimeout(resolve,200));
 }
-if(!ready)throw Error('Local Mosquitto did not open its loopback port; inspect docker logs tripsplit-mqtt-local.');
+if(!ready)throw Error('Local Mosquitto did not pass an authenticated QoS1 publish; inspect docker logs tripsplit-mqtt-local.');
 console.log('Local Mosquitto started on 127.0.0.1:18883 with authentication and topic ACL. Test credentials stay in ignored .tools/mqtt-local/credentials.json.');
