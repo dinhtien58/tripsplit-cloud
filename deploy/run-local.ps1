@@ -1,4 +1,4 @@
-param([string]$DotnetExe = '', [string]$Url = 'http://127.0.0.1:5078')
+param([string]$DotnetExe = '', [string]$Url = 'http://127.0.0.1:5078', [switch]$LocalMqtt)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 if (!$DotnetExe) {
@@ -18,6 +18,13 @@ if (Test-Path -LiteralPath $local) {
     }
 }
 if (!$env:DataDirectory) { $env:DataDirectory = Join-Path (Split-Path $repo -Parent) 'tmp\tripsplit-dev-data' }
+if ($LocalMqtt) {
+    & node (Join-Path $repo 'tests\mqtt-local.mjs')
+    if ($LASTEXITCODE -ne 0) { throw 'Could not start local Mosquitto. Start Docker Desktop and try again.' }
+    $mqttFixture = Get-Content -LiteralPath (Join-Path $repo '.tools\mqtt-local\credentials.json') -Raw | ConvertFrom-Json
+    $env:Mqtt__Enabled = 'true'; $env:Mqtt__Host = '127.0.0.1'; $env:Mqtt__Port = '18883'
+    $env:Mqtt__Username = 'tripsplit-app'; $env:Mqtt__Password = $mqttFixture.app; $env:Mqtt__UseTls = 'false'
+}
 Write-Host "TripSplit local: $Url (Ctrl+C to stop). Keys are loaded locally and never printed."
 & $DotnetExe run --project (Join-Path $repo 'src\TripSplit.Web\TripSplit.Web.csproj') --no-launch-profile --urls $Url
 exit $LASTEXITCODE

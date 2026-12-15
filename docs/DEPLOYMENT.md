@@ -111,6 +111,8 @@ Nguồn đối chiếu: [Linux VM](https://docs.cloud.google.com/compute/docs/cr
 
 ## Ghi chú vận hành nền tảng
 
+MQTT mới: sau cài artifact có `deploy/setup-mqtt.sh`, chạy script opt-in và cấu hình env theo [MQTT_SETUP](MQTT_SETUP.md). Broker chỉ bind loopback, không thêm firewall 1883 ra Internet. Local runner hỗ trợ `-LocalMqtt` với Docker để test không cần key Google. MQTT đã test local, chưa kiểm chứng trên GCP.
+
 ## Điều kiện thực hiện
 
 Project được người dùng chọn, billing đã kích hoạt, quyền Compute Engine và ngân sách chấp thuận. Free Tier có điều kiện; external IPv4, vượt quota, sao lưu và AI có thể phát sinh phí. Budget alert không phải giới hạn chi phí cứng.

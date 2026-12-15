@@ -29,4 +29,6 @@ Maps, weather, receipts, wallet, checklist và MQTT chưa triển khai ở check
 
 `IMapsProvider` → `GoogleMapsProvider` (HttpClient có timeout, field mask hẹp, khóa server trong header). Browser key được cấp riêng cho Maps JavaScript API. DB chỉ thêm Place ID vào activity. `MapRouteOptimizer` tiêu thụ ma trận request hiện tại, sinh bản so sánh không ghi DB, giữ mốc cố định. Lỗi provider không làm thay đổi ledger/lịch.
 
-Recap tái sử dụng BudgetEngine/Money; không có phép tính tài chính chính thức từ AI. Không có GCS adapter/MQTT relay trong checkpoint toolkit đầu tiên.
+Recap tái sử dụng BudgetEngine/Money; không có phép tính tài chính chính thức từ AI. Chưa có GCS adapter.
+
+Checkpoint tiếp theo bổ sung TripEvent outbox trong cùng EF SaveChanges/transaction nghiệp vụ, MqttRelay background publish QoS1 theo ID, subscribe/validate committed event rồi đánh thức SSE. Subscriber browser chỉ nhận invalidation được phép, tải lại DB; polling khi mất broker/stream. Xem sequence diagram và failure model trong MQTT_SETUP. Không có lệnh tài chính từ MQTT.

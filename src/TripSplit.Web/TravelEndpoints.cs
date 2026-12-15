@@ -116,7 +116,7 @@ public static class TravelEndpoints
         });
         api.MapPost("/trips/{id}/wallet/{docId}/file", async (string id, string docId, int version, AppDb db, HttpContext c, IPrivateStorage storage) =>
         {
-            using var tx = await BudgetEndpoints.Write(db); var uid = TripQueries.UserId(c);
+            var uid = TripQueries.UserId(c);
             var t = await TripQueries.Visible(db, uid).SingleOrDefaultAsync(t => t.Id == id); if (t == null) return Results.NotFound();
             var d = await db.Wallet.SingleOrDefaultAsync(x => x.TripId == id && x.Id == docId); if (d == null) return Results.NotFound();
             if (d.CreatedBy != uid && t.OwnerId != uid) return Results.Forbid();
@@ -127,7 +127,14 @@ public static class TravelEndpoints
             if (form.Files.Count != 1) throw new ArgumentException("Chọn đúng một file.");
             var file = form.Files[0]; if (file.Length > WalletFiles.MaxSize) throw new ArgumentException("File tối đa 8 MB.");
             using var stream = new MemoryStream(); await file.CopyToAsync(stream, c.RequestAborted);
-            var bytes = stream.ToArray(); d.ContentType = WalletFiles.ContentType(bytes);
+            var bytes = stream.ToArray(); var contentType = WalletFiles.ContentType(bytes);
+            // Slow client uploads must not hold SQLite's financial writer. Recheck authorization/revision after reading.
+            db.ChangeTracker.Clear(); using var tx = await BudgetEndpoints.Write(db);
+            t = await TripQueries.Visible(db, uid).SingleOrDefaultAsync(t => t.Id == id); if (t == null) return Results.NotFound();
+            d = await db.Wallet.SingleOrDefaultAsync(x => x.TripId == id && x.Id == docId); if (d == null) return Results.NotFound();
+            if (d.CreatedBy != uid && t.OwnerId != uid) return Results.Forbid();
+            if (d.Version != version || d.StorageKey != "") throw new ConflictException("Hồ sơ đã thay đổi. Hãy tải lại.");
+            d.ContentType = contentType;
             var extension = d.ContentType == "application/pdf" ? ".pdf" : d.ContentType == "image/png" ? ".png" : ".jpg";
             d.FileName = "document" + extension; d.Size = bytes.Length;
             var key = await storage.Save(bytes, c.RequestAborted); d.StorageKey = key; d.Version++;

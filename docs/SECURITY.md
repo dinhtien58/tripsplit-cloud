@@ -28,6 +28,8 @@ Membership được kiểm tra trước mọi itinerary route. Chỉ owner khóa
 Generated draft bị giới hạn lại các trường mô tả trước khi lưu và áp dụng. AI không thể tự gửi `locked`, `confirmed`, booking, mốc đến/rời hoặc nguồn giờ mở cửa được xác nhận qua mass assignment các trường mới. Unit regression bao phủ metadata không đáng tin này; chưa phải kiểm thử Gemini thật.
 # Bổ sung travel toolkit / Maps
 
+MQTT: broker local bind 127.0.0.1 qua Docker, authentication và topic ACL bắt buộc; remote TCP yêu cầu TLS và xác minh chứng chỉ. Backend gửi metadata ID/trip/type, subscriber xác minh event DB trước khi relay. Browser không giữ credentials, SSE kiểm tra membership mỗi vòng, lọc personal AudienceId và nối lại xác thực sau 5 phút. Mọi packet là invalidation, không tạo/chỉnh khoản chi. DB transaction rollback đồng thời bỏ outbox. Xem MQTT_SETUP về kiểm chứng broker thật và giới hạn retention/HA.
+
 - Private wallet nằm ngoài wwwroot; tên opaque do server sinh, MIME từ chữ ký PDF/PNG/JPEG, tối đa 8 MB. Membership kiểm tra trước đọc/tải/xóa; creator/owner mới ghi. PDF ép download với sandbox CSP. File chưa quét malware; không tuyên bố xác minh toàn bộ định dạng từ magic bytes.
 - Checklist personal lọc theo creator ở mọi GET/PUT/DELETE; audit không ghi nội dung task cá nhân. Template chung chống thêm lặp và giới hạn 500 mục/trip.
 - Revision và SQLite transaction ngăn cập nhật cũ cho checklist/wallet/Place ID. File không ghi vào ledger. Liên kết metadata phải thuộc trip; chặn xóa đối tượng khi ví/checklist còn liên kết.

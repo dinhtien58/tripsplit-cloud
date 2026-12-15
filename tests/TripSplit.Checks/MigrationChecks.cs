@@ -42,7 +42,7 @@ public static class MigrationChecks
                 Check(Money.Balances(t).Single(x => x.Id == "a").Net == 40000 && Money.Balances(t).Sum(x => x.Net) == 0, "Legacy ledger and settlement exact");
                 Check(t.Expenses[0].Category == "other" && t.Expenses[0].Day == 1 && t.Expenses[0].Scope == "shared", "Legacy expense metadata defaults");
                 Check(t.Activities[0].Category == "activities", "Legacy activity default category");
-                Check((await db.Database.GetAppliedMigrationsAsync()).Count() == 6, "Baseline, budget, itinerary and import migrations recorded");
+                Check((await db.Database.GetAppliedMigrationsAsync()).Count() == 7, "Baseline, budget, itinerary and import migrations recorded");
                 Check(t.Activities[0].Status == "planned" && t.Activities[0].Kind == "activity" && t.Activities[0].Version == 1 && !t.Activities[0].Locked, "Legacy itinerary defaults preserve behavior");
                 Check(!db.Database.HasPendingModelChanges(), "Snapshot matches model");
                 Check(t.Activities[0].GooglePlaceId == "", "Legacy activities have no invented Place ID");
@@ -80,7 +80,7 @@ public static class MigrationChecks
                 Check(upgraded.BudgetVersion == 7 && upgraded.BudgetAllocations.Single().Amount == 600000, "Existing budget revision and cap preserved");
                 Check(upgraded.CostPlans.Single().Version == 3 && upgraded.CostPlans.Single().RequestId == "keep-request", "Existing commitment/retry key preserved");
                 Check(Directory.GetFiles(Path.Combine(budgetFolder,"migration-backups"),"*.db").Length == 1, "Backup before budget-to-itinerary upgrade");
-                Check((await v2.Database.GetAppliedMigrationsAsync()).Count() == 6, "Budget-to-import migration recorded");
+                Check((await v2.Database.GetAppliedMigrationsAsync()).Count() == 7, "Budget-to-import migration recorded");
             }
             var badFile = Path.Combine(folder, "unknown.db");
             using (var bad = new SqliteConnection($"Data Source={badFile}"))

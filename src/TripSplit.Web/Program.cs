@@ -30,10 +30,15 @@ builder.Services.AddHttpClient("ai", c => c.Timeout = TimeSpan.FromSeconds(75));
 builder.Services.AddHttpClient("maps", c => c.Timeout = TimeSpan.FromSeconds(30));
 builder.Services.AddScoped<IMapsProvider, GoogleMapsProvider>();
 builder.Services.AddScoped<Planner>();
+builder.Services.AddSingleton<TripEventHub>();
+builder.Services.AddSingleton<MqttState>();
+builder.Services.AddHostedService<MqttRelay>();
 builder.Services.AddSingleton<IPrivateStorage>(new LocalPrivateStorage(Path.Combine(dataDir, "private-wallet")));
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = 429;
+    o.AddPolicy("streams", c => RateLimitPartition.GetConcurrencyLimiter(c.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown",
+        _ => new ConcurrencyLimiterOptions { PermitLimit = 6, QueueLimit = 0 }));
     o.AddPolicy("maps", c => RateLimitPartition.GetFixedWindowLimiter(c.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(5), QueueLimit = 0 }));
     o.AddPolicy("auth", c => RateLimitPartition.GetFixedWindowLimiter(c.Connection.RemoteIpAddress?.ToString() ?? "unknown",
@@ -119,6 +124,7 @@ api.MapItinerary();
 api.MapImports();
 api.MapTravel();
 api.MapMaps();
+api.MapRealtime();
 api.MapGet("/trips", async (AppDb db, HttpContext c) =>
 {
     var uid = Uid(c);

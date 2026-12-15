@@ -25,10 +25,11 @@ jobs:
       - run: node --check src/TripSplit.Web/wwwroot/maps.js
       - run: node --check src/TripSplit.Web/wwwroot/pwa.js
       - run: node --check src/TripSplit.Web/wwwroot/sw.js
+      - run: node --check src/TripSplit.Web/wwwroot/sync.js
       - run: node tests/secret-scan.mjs
       - run: npm ci
       - run: npm audit --audit-level=high
-      - run: bash -n deploy/startup.sh deploy/backup.sh deploy/create-vm.sh deploy/load-secrets.sh
+      - run: bash -n deploy/startup.sh deploy/backup.sh deploy/create-vm.sh deploy/load-secrets.sh deploy/setup-mqtt.sh
       - name: Publish Linux artifact
         run: |
           dotnet publish src/TripSplit.Web/TripSplit.Web.csproj -c Release -r linux-x64 --self-contained true -o artifacts/linux-x64
@@ -92,3 +93,20 @@ jobs:
       - name: Show deployment logs on failure
         if: failure()
         run: sudo journalctl -u tripsplit -n 80 --no-pager
+  mqtt:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: dotnet restore src/TripSplit.Web/TripSplit.Web.csproj --locked-mode
+      - run: dotnet build tests/TripSplit.Checks/TripSplit.Checks.csproj
+      - run: node tests/mqtt-local.mjs
+      - run: node tests/mqtt-integration.mjs
+      - name: Broker diagnostics on failure
+        if: failure()
+        run: docker logs --tail 100 tripsplit-mqtt-local

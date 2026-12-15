@@ -1,5 +1,8 @@
 using TripSplit;
 
+if(args.Length==2 && args[0]=="--mqtt-probe"){await MqttChecks.Probe(args[1]);return;}
+if(args.Length==4 && args[0]=="--mqtt-duplicate"){await MqttChecks.Duplicate(args[1],args[2],args[3]);return;}
+
 if (args.Length == 4 && args[0] == "--seed-import")
 { await ImportFixture.Seed(args[1], args[2], args[3]); return; }
 
@@ -37,3 +40,4 @@ ItineraryChecks.Run();
 await AiChecks.Run();
 await ImportChecks.Run();
 await MapsChecks.Run();
+await MqttChecks.Run();

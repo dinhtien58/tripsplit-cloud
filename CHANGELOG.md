@@ -23,3 +23,9 @@
 - PWA manifest/icons/public-only shell cache/offline fallback/install/update prompt.
 - Places New/Routes/Matrix integration, browser/server key isolation, Place ID links và feasible route comparison preview. Live Maps chưa kiểm chứng.
 - Versioned migrations giữ dữ liệu cũ, .env.example/local loader và hướng dẫn Google Cloud.
+# 1.5.0 — MQTT / TripSync
+
+- Atomic DB outbox captures trip events; publish after commit through MQTTnet/Mosquitto with authentication, ACL and QoS1 retry. Broker outage/restart preserves ledger and pending events.
+- Authorized SSE replay with personal audience filtering, event cursors, deduplication and polling fallback. Browser refresh waits for active input/modal interactions to finish.
+- Real local broker fault/authorization tests, two-account desktop/mobile browser coverage and a dedicated CI MQTT job. Loopback local runner and opt-in Ubuntu broker setup; remote connection requires TLS.
+- Deployment packaging now includes nested MQTT configuration without nesting deploy/deploy on repeated runs.

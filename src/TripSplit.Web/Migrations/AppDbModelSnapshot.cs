@@ -700,6 +700,38 @@ namespace TripSplit.Web.Migrations
                     b.ToTable("Access");
                 });
 
+            modelBuilder.Entity("TripSplit.TripEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AudienceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TripId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PublishedAt", "Id");
+
+                    b.HasIndex("TripId", "Id");
+
+                    b.ToTable("Events");
+                });
+
             modelBuilder.Entity("TripSplit.WalletDocument", b =>
                 {
                     b.Property<string>("Id")
@@ -943,6 +975,15 @@ namespace TripSplit.Web.Migrations
                     b.Navigation("Account");
 
                     b.Navigation("Trip");
+                });
+
+            modelBuilder.Entity("TripSplit.TripEvent", b =>
+                {
+                    b.HasOne("TripSplit.Trip", null)
+                        .WithMany()
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TripSplit.WalletDocument", b =>
