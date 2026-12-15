@@ -20,6 +20,7 @@ const server = spawn(
       DataDirectory: data,
       ASPNETCORE_ENVIRONMENT: "Development",
       Ai__ApiKey: "",
+      GoogleMaps__EnablePaidApi: "false",
       GoogleMaps__ServerApiKey: "",
       GoogleMaps__BrowserApiKey: "",
       Mqtt__Enabled: "false",

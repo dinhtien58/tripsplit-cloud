@@ -1,39 +1,34 @@
-# Cấu hình Google Maps
+# Bản đồ không cần API key — Maps URLs
 
-Code Places API (New), Maps JavaScript API, Compute Routes và Compute Route Matrix đã có. Test dùng HTTP handler cô lập, **chưa gọi Google thật trong checkpoint này**. Không cần khóa để khởi động ứng dụng hoặc dùng ngân sách, lịch, checklist, ví hồ sơ và recap.
+Từ v1.5.1, TripSplit mở địa điểm và chỉ đường bằng liên kết Google Maps. Không cần tạo key, bật Maps JavaScript/Places/Routes, thêm thẻ hoặc bật billing Maps để dùng tab này. Việc triển khai máy chủ Google Cloud và Gemini là các dịch vụ riêng, vẫn cần xem chi phí của chúng.
 
-## Nhập khóa ở đâu
+## Dùng local
 
-1. Tại thư mục `TripSplit`, sao chép `.env.example` thành `.env.local` (đã bị Git bỏ qua).
-2. Mở `.env.local` trên máy bạn, điền sau dấu `=`; không dùng dấu nháy hoặc cú pháp `export`:
+1. Chạy `powershell -ExecutionPolicy Bypass -File deploy/run-local.ps1` (`-LocalMqtt` nếu cần broker local).
+2. Mở http://127.0.0.1:5078, vào chuyến đi → **Lịch trình**, nhập tên/địa chỉ cụ thể cho trường địa điểm của hoạt động.
+3. Vào **Bản đồ**. Tìm kiếm mở Google Maps ở tab mới/app trên thiết bị; kết quả không được lấy về TripSplit.
+4. Chọn ngày và phương tiện. **Xem địa điểm**, **Chỉ đường cả ngày** hoặc **Chỉ đường chặng N** mở Google Maps; không tự chỉnh sửa lịch, thời gian hoặc tiền.
+5. Kiểm tra đúng địa điểm và thời gian bên Google Maps. Chỉnh lại số phút di chuyển thủ công trong lịch nếu muốn dùng khi so sánh lịch.
+
+Không cần điền `GoogleMaps__BrowserApiKey` hoặc `GoogleMaps__ServerApiKey`. Nếu đã có key cũ, chúng không tự bật API. Giữ cấu hình:
 
 ```dotenv
-GoogleMaps__BrowserApiKey=YOUR_BROWSER_KEY
-GoogleMaps__ServerApiKey=YOUR_SERVER_KEY
+GoogleMaps__EnablePaidApi=false
 ```
 
-3. Chạy `powershell -ExecutionPolicy Bypass -File deploy/run-local.ps1`. Nếu đang chạy, Ctrl+C rồi chạy lại.
-4. Mở chuyến đi → **Bản đồ**. Khi cả hai khóa có cấu hình, các nút được bật. Trạng thái cấu hình chỉ kiểm tra có giá trị, chưa chứng minh khóa hợp lệ.
-5. Bấm **Mở bản đồ Google**, tìm một địa điểm rồi liên kết Place ID với hoạt động. Mở khóa hoạt động trước nếu cần đổi địa điểm. Liên kết mọi hoạt động của một ngày, chọn ngày và **Xem tuyến đường**. Lỗi quyền/quota được báo riêng; lịch không bị sửa.
+## Hành vi và giới hạn
 
-## Tạo và giới hạn khóa
+- Lấy hoạt động theo giờ trong ngày, bỏ hoạt động đã hủy/tạm hoãn; giữ dữ liệu và mốc khóa.
+- Tuyến cả ngày có 2–5 điểm để phù hợp giới hạn tối đa 3 điểm trung gian trên mobile browser. Một số sản phẩm Google không hỗ trợ điểm trung gian; từng chặng hai điểm vẫn có để đối chiếu. Ngày hơn 5 điểm hiển thị đủ các chặng, không cắt bỏ phần sau.
+- Hoạt động thiếu địa điểm vẫn hiển thị và có nút Sửa; không bỏ qua nó để ghép một tuyến khác. Place ID đã có được giữ và dùng trong liên kết nếu hợp lệ; không cần Place ID cho địa chỉ tự nhập.
+- URL được mã hóa, chỉ trỏ đến `https://www.google.com/maps/`, giới hạn 2.048 ký tự. Nếu địa chỉ quá dài, UI yêu cầu rút gọn thay vì gửi một tuyến thiếu điểm.
+- Không nhúng bản đồ/SDK, không gọi Places/Routes/Matrix, không lấy rating/giờ mở cửa/khoảng cách, không tự tối ưu theo dữ liệu Google hoặc lưu kết quả Google vào DB/offline.
+- Chỉ chia sẻ địa điểm khi người dùng mở liên kết hoặc gửi form tìm kiếm; không kèm tài khoản, hồ sơ nhóm, booking, dữ liệu tài chính hay URL chuyến đi. Link/tab mới dùng `noopener noreferrer`.
 
-Trong Google Cloud Console, chọn project có billing → APIs & Services → Enable APIs: **Maps JavaScript API**, **Places API (New)**, **Routes API**. Credentials → Create API key hai lần.
+Nguồn: [Maps URLs chính thức](https://developers.google.com/maps/documentation/urls/get-started). Maps Platform API có điều kiện vùng thanh toán riêng; Google hiện liệt kê Việt Nam trong [khu vực không hỗ trợ](https://cloud.google.com/maps-platform/terms/maps-prohibited-territories). Maps URLs không kích hoạt các API đó.
 
-- Browser Key: Application restriction **Websites / HTTP referrers**, thêm `http://127.0.0.1:5078/*`, `http://localhost:5078/*` và tên miền HTTPS production. API restriction: chỉ Maps JavaScript API. Đây là khóa công khai có giới hạn, được gửi xuống browser theo thiết kế.
-- Server Key: chỉ Places API (New), Routes API; trên VM giới hạn IP egress phù hợp. Local thường không có IP tĩnh: dùng khóa development riêng, quota nhỏ và thu hồi sau test. Không gửi khóa này xuống frontend.
-- Đặt quota/budget alert trước khi gọi thật. Một thao tác **So sánh tối ưu** có thể yêu cầu tối đa 100 phần tử ma trận, không phải một đơn vị tuyến đường.
+## Provider API cũ
 
-## Giới hạn hiện tại
+Backend Search/Details/Routes/Matrix và optimizer preview được giữ để tránh xóa công việc cũ, nhưng **tắt mặc định**. `/maps/config` trả mode `urls`, không trả browser key. Chỉ vận hành provider cũ khi có vùng billing hợp lệ, khóa giới hạn phù hợp và duyệt chi phí, rồi chủ vận hành chủ động đặt `GoogleMaps__EnablePaidApi=true` cùng server key. Tab Bản đồ vẫn dùng URLs; không có UI gọi provider cũ.
 
-Kết quả Google chỉ dùng trong request và giao diện đang mở. DB chỉ lưu Place ID miễn trừ lưu trữ, không lưu tọa độ/đánh giá/giờ mở cửa/polyline/ma trận. Không cache provider trong service worker. Kết quả địa điểm hiển thị cạnh Google Map và attribution bên thứ ba nếu có. Không tải ảnh/review nên chưa có luồng Place Photos.
-
-So sánh tối ưu giữ điểm đầu/cuối, mốc khóa/xác nhận/đã có dữ liệu tài chính; kiểm tra khung giờ, thời lượng bắt buộc, khoảng nghỉ, ngân sách dự kiến và giới hạn đi bộ. Dùng heuristic đổi cặp trong cùng ngày, không bảo đảm cực tiểu toàn cục. Không thay đổi lịch. Người dùng đối chiếu rồi sửa lịch qua biểu mẫu hiện có. Giờ mở cửa dùng ràng buộc đã được người dùng xác nhận; chưa tự diễn giải ngày lễ/múi giờ hoặc thêm khách sạn ngoài danh sách. Đây là **PARTIAL** của engine tối ưu toàn phạm vi.
-
-## Cloud, thay và thu hồi khóa
-
-VM: `sudoedit /etc/tripsplit.env`, điền cùng tên biến, `sudo chmod 600 /etc/tripsplit.env`, `sudo systemctl restart tripsplit`. Xem [DEPLOYMENT](DEPLOYMENT.md) để dùng Secret Manager.
-
-Thay khóa: tạo khóa mới với cùng giới hạn → cập nhật local/VM → restart → test tìm kiếm và tuyến → xóa/disable khóa cũ trong Credentials. Nếu lộ khóa, thu hồi ngay và kiểm tra usage. Không chụp khóa trong ảnh báo cáo hoặc gửi qua chat.
-
-Nguồn chính thức đã đối chiếu: [Text Search New](https://developers.google.com/maps/documentation/places/web-service/text-search), [Route Matrix](https://developers.google.com/maps/documentation/routes/compute_route_matrix), [chính sách lưu trữ và attribution](https://developers.google.com/maps/documentation/places/web-service/policies). Trước khi mở dịch vụ công khai, công bố điều khoản sử dụng và chính sách riêng tư của đơn vị vận hành, cùng các liên kết Google theo chính sách.
+Test provider cũ dùng HTTP handler cô lập, không chứng minh Google API hoạt động thật. Test URLs kiểm tra mã hóa/thứ tự/điểm thiếu/giới hạn URL, popup/form, desktop/mobile và không có request SDK/Places/Routes. Popup trong test được chặn bằng fixture, không gửi địa điểm demo ra Google.

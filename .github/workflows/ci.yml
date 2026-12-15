@@ -17,6 +17,7 @@ jobs:
       - run: dotnet build src/TripSplit.Web/TripSplit.Web.csproj --no-restore
       - run: dotnet run --project tests/TripSplit.Checks/TripSplit.Checks.csproj
       - run: node tests/integration.mjs
+      - run: node tests/maps-links.mjs
       - run: node --check src/TripSplit.Web/wwwroot/app.js
       - run: node --check src/TripSplit.Web/wwwroot/budget.js
       - run: node --check src/TripSplit.Web/wwwroot/itinerary.js

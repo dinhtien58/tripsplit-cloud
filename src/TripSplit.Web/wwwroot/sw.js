@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = 'tripsplit-shell-v3';
+const VERSION = 'tripsplit-shell-v4';
 const PUBLIC = ['/', '/index.html', '/styles.css', '/app.js', '/budget.js', '/itinerary.js', '/import.js', '/travel.js', '/pwa.js', '/offline.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png'];
 PUBLIC.push('/maps.js');
 PUBLIC.push('/sync.js');

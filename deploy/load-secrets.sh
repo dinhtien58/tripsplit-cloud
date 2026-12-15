@@ -11,7 +11,7 @@ gcloud secrets versions access latest --project "$PROJECT_ID" --secret "$SECRET_
 python3 - "$temporary" <<'PY'
 import pathlib,re,sys
 data=pathlib.Path(sys.argv[1]).read_text(encoding='utf-8')
-allowed={'Ai__ApiKey','Ai__Model','GoogleMaps__BrowserApiKey','GoogleMaps__ServerApiKey','Mqtt__Enabled','Mqtt__Host','Mqtt__Port','Mqtt__Username','Mqtt__Password','Mqtt__UseTls'}
+allowed={'Ai__ApiKey','Ai__Model','GoogleMaps__EnablePaidApi','GoogleMaps__BrowserApiKey','GoogleMaps__ServerApiKey','Mqtt__Enabled','Mqtt__Host','Mqtt__Port','Mqtt__Username','Mqtt__Password','Mqtt__UseTls'}
 for line in data.splitlines():
     if not line.strip() or line.lstrip().startswith('#'): continue
     if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]*=.*',line) or line.split('=',1)[0] not in allowed:

@@ -2,7 +2,7 @@
 
 ## Travel toolkit checkpoint supersedes the status table below
 
-See [CHECKPOINT_TRAVEL_TOOLKIT](CHECKPOINT_TRAVEL_TOOLKIT.md). Checklist basic scope implemented/tested; Wallet, Recap and PWA implemented with explicit remaining scope. Maps Search/Details/Routes/Matrix/UI ready for configuration; optimizer preview partial. Freeform import from the prior session retained and tested. MQTT, receipt line-item workflow and full agent are the next modules. No live Cloud/Maps evidence. Earlier tables below are historical.
+See [CHECKPOINT_TRAVEL_TOOLKIT](CHECKPOINT_TRAVEL_TOOLKIT.md). Checklist basic scope implemented/tested; Wallet, Recap and PWA implemented with explicit remaining scope. Since v1.5.1 the Maps UI uses no-key Google Maps URLs; legacy paid provider defaults off even with leftover keys. API-driven routing/optimizer remains partial and is not exposed in this UI. Freeform import retained. Receipt line-item workflow and full agent are next modules. No live Cloud/Maps API evidence. Earlier tables below are historical.
 
 MQTT checkpoint supersedes its pending status above: implemented durable atomic outbox, authenticated/ACL Mosquitto, verified post-commit publish, authorized SSE replay and browser polling fallback. Real local broker fault/restart tests and 12 desktop/mobile browser flows passed. See MQTT_SETUP; Cloud broker/HA/retention/load remain unverified. Receipt line items/manual flow and full agent are next independent work.
 
