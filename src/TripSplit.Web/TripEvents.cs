@@ -22,12 +22,13 @@ public static class TripEvents
     public static void Capture(AppDb db)
     {
         db.ChangeTracker.DetectChanges();
-        var pending=new HashSet<(string TripId,string Type,string? Audience)>();
-        foreach(var entry in db.ChangeTracker.Entries().Where(e=>e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToArray())
+        var deletedTrips = db.ChangeTracker.Entries<Trip>().Where(e => e.State == EntityState.Deleted).Select(e => e.Entity.Id).ToHashSet();
+        var pending = new HashSet<(string TripId, string Type, string? Audience)>();
+        foreach (var entry in db.ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToArray())
         {
-            var result=Describe(db,entry);if(result is {} e && e.TripId!="")pending.Add(e);
+            var result = Describe(db, entry); if (result is { } e && e.TripId != "" && !deletedTrips.Contains(e.TripId)) pending.Add(e);
         }
-        db.Events.AddRange(pending.Select(e=>new TripEvent{TripId=e.TripId,Type=e.Type,AudienceId=e.Audience}));
+        db.Events.AddRange(pending.Select(e => new TripEvent { TripId = e.TripId, Type = e.Type, AudienceId = e.Audience }));
     }
     private static (string TripId,string Type,string? Audience)? Describe(AppDb db,EntityEntry e)
     {

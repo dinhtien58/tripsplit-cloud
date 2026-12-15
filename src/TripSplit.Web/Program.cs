@@ -128,14 +128,73 @@ api.MapGet("/trips", async (AppDb db, HttpContext c) =>
 {
     var uid = Uid(c);
     return await db.Trips.Where(t => t.OwnerId == uid || db.Access.Any(a => a.TripId == t.Id && a.AccountId == uid))
-    .OrderByDescending(t => t.CreatedAt).Select(t => new { t.Id, t.Name, t.Destination, t.StartDate, t.Days, t.Budget, members = t.Travelers.Count, spent = t.Expenses.Sum(e => (long?)e.Amount) ?? 0 }).ToListAsync();
+    .OrderByDescending(t => t.CreatedAt).Select(t => new { t.Id, t.Name, t.Destination, t.StartDate, t.Days, t.Budget, isOwner = t.OwnerId == uid, members = t.Travelers.Count, spent = t.Expenses.Sum(e => (long?)e.Amount) ?? 0 }).ToListAsync();
 });
 api.MapPost("/trips", async (TripInput input, AppDb db, HttpContext c) =>
 {
-    if (!DateOnly.TryParseExact(input.StartDate, "yyyy-MM-dd", out _) || input.Days < 1 || input.Days > 14) return Results.BadRequest(new { error = "Ngày khởi hành hoặc số ngày không hợp lệ (1–14 ngày)." });
-    Validation.Amount(input.Budget);
-    var trip = new Trip { OwnerId = Uid(c), Name = Validation.Text(input.Name, "Tên chuyến đi", 100), Destination = Validation.Text(input.Destination, "Điểm đến", 100), StartDate = input.StartDate, Days = input.Days, Budget = input.Budget };
+    var (name, destination) = ValidateTrip(input);
+    var trip = new Trip { OwnerId = Uid(c), Name = name, Destination = destination, StartDate = input.StartDate, Days = input.Days, Budget = input.Budget };
     db.Trips.Add(trip); await db.SaveChangesAsync(); return Results.Ok(new { trip.Id });
+});
+api.MapPut("/trips/{id}", async (string id, TripInput input, AppDb db, HttpContext c) =>
+{
+    using var tx = await BudgetEndpoints.Write(db);
+    var uid = Uid(c);
+    var trip = await Load(db, id, uid); if (trip == null) return Results.NotFound();
+    if (trip.OwnerId != uid) return Results.Forbid();
+    var (name, destination) = ValidateTrip(input);
+    if (trip.Activities.Any(a => a.Day > input.Days) || trip.Expenses.Any(e => e.Day > input.Days) || trip.CostPlans.Any(p => p.Day > input.Days)
+        || trip.BudgetAllocations.Any(a => a.Dimension == "day" && int.TryParse(a.Key, out var d) && d > input.Days))
+        return Results.Conflict(new { error = "Đã có hoạt động, khoản chi, dự kiến hoặc phân bổ ở ngày vượt quá số ngày mới." });
+    if (trip.BudgetAllocations.GroupBy(x => x.Dimension).Any(g => g.Sum(x => x.Amount) > input.Budget))
+        throw new ArgumentException("Ngân sách mới nhỏ hơn tổng phân bổ ngân sách đã đặt trong chuyến đi.");
+    if (trip.Budget != input.Budget) trip.BudgetVersion++;
+    if (trip.Days != input.Days || trip.StartDate != input.StartDate || trip.Destination != destination) trip.ItineraryVersion++;
+    trip.Name = name; trip.Destination = destination; trip.StartDate = input.StartDate; trip.Days = input.Days; trip.Budget = input.Budget;
+    Log(db, trip, c, "Cập nhật thông tin chuyến đi");
+    await db.SaveChangesAsync(); await tx.CommitAsync();
+    return Results.Ok(new { trip.Id, trip.Name, trip.Destination, trip.StartDate, trip.Days, trip.Budget });
+});
+api.MapDelete("/trips/{id}", async (string id, AppDb db, HttpContext c, IPrivateStorage storage) =>
+{
+    using var tx = await BudgetEndpoints.Write(db);
+    var uid = Uid(c);
+    var trip = await TripQueries.Visible(db, uid).AsNoTracking().SingleOrDefaultAsync(t => t.Id == id);
+    if (trip == null) return Results.NotFound();
+    if (trip.OwnerId != uid) return Results.Forbid();
+    var fileKeys = await db.Wallet.Where(w => w.TripId == id && w.StorageKey != "").Select(w => w.StorageKey).ToListAsync();
+    await db.Wallet.Where(x => x.TripId == id).ExecuteDeleteAsync();
+    await db.Shares.Where(s => db.Expenses.Any(e => e.Id == s.ExpenseId && e.TripId == id)).ExecuteDeleteAsync();
+    await db.Expenses.Where(x => x.TripId == id).ExecuteDeleteAsync();
+    await db.CostPlans.Where(x => x.TripId == id).ExecuteDeleteAsync();
+    await db.Settlements.Where(x => x.TripId == id).ExecuteDeleteAsync();
+    await db.Feedback.Where(f => db.Activities.Any(a => a.Id == f.ActivityId && a.TripId == id)).ExecuteDeleteAsync();
+    await db.Activities.Where(x => x.TripId == id).ExecuteDeleteAsync();
+    await db.Travelers.Where(x => x.TripId == id).ExecuteDeleteAsync();
+    await db.BudgetAllocations.Where(x => x.TripId == id).ExecuteDeleteAsync();
+    await db.Checklist.Where(x => x.TripId == id).ExecuteDeleteAsync();
+    await db.Drafts.Where(x => x.TripId == id).ExecuteDeleteAsync();
+    await db.ItineraryProposals.Where(x => x.TripId == id).ExecuteDeleteAsync();
+    await db.ImportDrafts.Where(x => x.TripId == id).ExecuteDeleteAsync();
+    await db.Audit.Where(x => x.TripId == id).ExecuteDeleteAsync();
+    await db.Events.Where(x => x.TripId == id).ExecuteDeleteAsync();
+    await db.Access.Where(x => x.TripId == id).ExecuteDeleteAsync();
+    await db.Trips.Where(x => x.Id == id).ExecuteDeleteAsync();
+    await tx.CommitAsync();
+    foreach (var key in fileKeys) storage.Delete(key);
+    return Results.Ok();
+});
+api.MapDelete("/trips/{id}/membership", async (string id, AppDb db, HttpContext c) =>
+{
+    var uid = Uid(c);
+    var trip = await TripQueries.Visible(db, uid).SingleOrDefaultAsync(t => t.Id == id);
+    if (trip == null) return Results.NotFound();
+    if (trip.OwnerId == uid) return Results.Forbid();
+    var access = await db.Access.SingleOrDefaultAsync(x => x.TripId == id && x.AccountId == uid);
+    if (access == null) return Results.NotFound();
+    db.Access.Remove(access);
+    await db.SaveChangesAsync();
+    return Results.Ok();
 });
 api.MapPost("/trips/join", async (JsonElement body, AppDb db, HttpContext c) =>
 {
@@ -354,6 +413,13 @@ static object View(Trip t, HttpContext c)
         spent = t.Expenses.Sum(x => x.Amount),
         estimated = BudgetEngine.Calculate(t).Planned
     };
+}
+static (string Name, string Destination) ValidateTrip(TripInput input)
+{
+    if (!DateOnly.TryParseExact(input.StartDate, "yyyy-MM-dd", out _) || input.Days < 1 || input.Days > 14)
+        throw new ArgumentException("Ngày khởi hành hoặc số ngày không hợp lệ (1–14 ngày).");
+    Validation.Amount(input.Budget);
+    return (Validation.Text(input.Name, "Tên chuyến đi", 100), Validation.Text(input.Destination, "Điểm đến", 100));
 }
 static void SetTraveler(Traveler p, TravelerInput i)
 {

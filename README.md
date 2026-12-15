@@ -16,7 +16,7 @@
 ## Chức năng
 
 - Đăng ký / đăng nhập; mật khẩu được băm bằng ASP.NET PasswordHasher, phiên trong cookie HttpOnly.
-- Chuyến đi riêng tư; tham gia cộng tác bằng mã mời 96-bit.
+- Chuyến đi riêng tư; chủ nhóm có thể sửa/xóa chuyến, thành viên tham gia bằng mã mời 96-bit có thể rời chuyến khỏi danh sách của mình.
 - Hồ sơ từng người: tên, tuổi, sở thích, nhịp độ, giới hạn đi bộ, yêu cầu ăn uống và điều muốn tránh. Người đi không bắt buộc có tài khoản.
 - Hoạt động theo ngày: chọn những người tham gia, chi phí dự kiến toàn hoạt động, sửa lịch và góp ý.
 - Gợi ý AI / khung → chọn từng mục để thêm hoặc thay hoạt động cụ thể → gợi ý lại từng mục không thích → xác nhận. Bản cũ khi thay được giữ và tạm hoãn; mốc khóa/booking/tài chính được bảo vệ. [Cách dùng](docs/PLAN_REVIEW.md).

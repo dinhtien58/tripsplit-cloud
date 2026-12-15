@@ -1,4 +1,14 @@
-# API additions — Smart Budget
+# API chuyến đi và Smart Budget
+
+## Chuyến đi
+
+| Method | Path | Quyền / hành vi |
+| --- | --- | --- |
+| GET | `/api/trips` | Danh sách chuyến của tài khoản; trường `isOwner` phân biệt chủ nhóm và thành viên |
+| POST | `/api/trips` | Tạo chuyến mới; tài khoản đăng nhập là chủ nhóm |
+| PUT | `/api/trips/{id}` | Chủ nhóm; sửa tên, điểm đến, ngày khởi hành, số ngày và ngân sách; từ chối giảm số ngày/ngân sách gây xung đột dữ liệu |
+| DELETE | `/api/trips/{id}` | Chủ nhóm; xóa chuyến và dữ liệu liên quan |
+| DELETE | `/api/trips/{id}/membership` | Thành viên cộng tác; rời chuyến khỏi danh sách cá nhân, không xóa dữ liệu chuyến |
 
 Tất cả API dưới đây yêu cầu đăng nhập và quyền xem chuyến đi. Ghi dữ liệu cần cookie phiên và header `X-CSRF-TOKEN` lấy từ `/api/session`. TripId không cấp quyền truy cập.
 

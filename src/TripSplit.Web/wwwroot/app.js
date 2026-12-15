@@ -5,6 +5,7 @@ const $ = (s, r = document) => r.querySelector(s),
 const S = {
   session: null,
   trip: null,
+  trips: [],
   tab: "overview",
   chat: {},
   draft: null,
@@ -147,27 +148,36 @@ function auth(register) {
 }
 async function dashboard() {
   const trips = await api("/trips");
-  app.innerHTML = `<div class="page-heading"><div><p class="eyebrow">KHÔNG GIAN CỦA BẠN</p><h1>Chuyến đi của chúng mình</h1><p class="muted">Một nơi để lên kế hoạch, cùng quyết định và theo dõi chi tiêu.</p></div><div class="actions">${button("Nhập mã mời", "join", "secondary")}${button("+ Tạo chuyến đi", "new-trip")}</div></div>${trips.length ? `<div class="cards">${trips.map((t) => `<article class="card trip-card"><div class="trip-cover"><span class="place">↗</span><span class="tag">${t.days} ngày</span></div><div class="trip-content"><p class="eyebrow">${esc(t.destination)}</p><h3>${esc(t.name)}</h3><p class="small muted">${date(t.startDate)} · ${t.members} người đi</p><div class="preview-line"><span class="small muted">Đã chi thực tế</span><strong>${money(t.spent)}</strong></div><p class="small muted">Ngân sách ${money(t.budget)}</p><div class="actions"><span class="status">Đã lưu trên máy chủ</span><a class="btn soft small" href="#trip/${t.id}/overview">Mở chuyến đi ↗</a></div></div></article>`).join("")}</div>` : `<div class="empty"><div class="empty-icon">↗</div><h2>Chuyến đi đầu tiên bắt đầu từ đây</h2><p>Tạo chuyến đi mới hoặc thử dữ liệu mẫu trong tài khoản của bạn.</p><div class="actions">${button("+ Tạo chuyến đi", "new-trip")}${button("Tạo chuyến đi mẫu", "demo", "secondary")}</div></div>`}<div class="notice spacer">Chuyến đi chỉ hiển thị với chủ nhóm và tài khoản đã tham gia bằng mã mời. Hồ sơ người đi không đồng nghĩa với tài khoản đăng nhập.</div>`;
+  S.trips = trips;
+  app.innerHTML = `<div class="page-heading"><div><p class="eyebrow">KHÔNG GIAN CỦA BẠN</p><h1>Chuyến đi của chúng mình</h1><p class="muted">Một nơi để lên kế hoạch, cùng quyết định và theo dõi chi tiêu.</p></div><div class="actions">${button("Nhập mã mời", "join", "secondary")}${button("+ Tạo chuyến đi", "new-trip")}</div></div>${trips.length ? `<div class="cards">${trips.map((t) => `<article class="card trip-card"><div class="trip-cover"><span class="place">↗</span><span class="tag">${t.days} ngày</span></div><div class="trip-content"><p class="eyebrow">${esc(t.destination)}</p><h3>${esc(t.name)}</h3><p class="small muted">${date(t.startDate)} · ${t.members} người đi</p><div class="preview-line"><span class="small muted">Đã chi thực tế</span><strong>${money(t.spent)}</strong></div><p class="small muted">Ngân sách ${money(t.budget)}</p><div class="actions">${t.isOwner ? `<span class="status">Đã lưu trên máy chủ</span>` : '<span class="tag">THÀNH VIÊN CỘNG TÁC</span>'}<a class="btn soft small" href="#trip/${t.id}/overview">Mở chuyến đi ↗</a>${t.isOwner ? `${button("Sửa", "edit-trip", "secondary small", `data-id="${t.id}"`)}${button("Xóa", "delete-trip", "danger small", `data-id="${t.id}"`)}` : button("Xóa khỏi danh sách", "leave-trip", "danger small", `data-id="${t.id}"`)}</div></div></article>`).join("")}</div>` : `<div class="empty"><div class="empty-icon">↗</div><h2>Chuyến đi đầu tiên bắt đầu từ đây</h2><p>Tạo chuyến đi mới hoặc thử dữ liệu mẫu trong tài khoản của bạn.</p><div class="actions">${button("+ Tạo chuyến đi", "new-trip")}${button("Tạo chuyến đi mẫu", "demo", "secondary")}</div></div>`}<div class="notice spacer">Chuyến đi chỉ hiển thị với chủ nhóm và tài khoản đã tham gia bằng mã mời. Hồ sơ người đi không đồng nghĩa với tài khoản đăng nhập.</div>`;
 }
-function newTrip() {
+function tripForm(id) {
+  const existing = id ? S.trips.find((x) => x.id === id) : null;
+  if (id && !existing) return;
   const d = new Date();
   d.setDate(d.getDate() + 7);
-  const v = [
+  const defaultDate = [
     d.getFullYear(),
     String(d.getMonth() + 1).padStart(2, "0"),
     String(d.getDate()).padStart(2, "0"),
   ].join("-");
+  const t = existing || { name: "", destination: "", startDate: defaultDate, days: 3, budget: 8000000 };
   openModal(
-    "Chuyến đi tiếp theo là…",
-    `<form>${field("Tên chuyến đi", "name", "", "text", 'required maxlength="100" placeholder="Một chút Đà Lạt"')}${field("Điểm đến", "destination", "", "text", 'required maxlength="100" placeholder="Đà Lạt"')}<div class="form-row">${field("Ngày khởi hành", "startDate", v, "date", "required")}${field("Số ngày", "days", 3, "number", 'required min="1" max="14" step="1"')}</div>${field("Ngân sách toàn nhóm (VND)", "budget", 8000000, "number", 'required min="1" max="1000000000000" step="1"')}<p class="hint">Ngân sách là giới hạn dự kiến, chưa phải khoản chi.</p>${end("Tạo chuyến đi")}`,
+    existing ? "Sửa thông tin chuyến đi" : "Chuyến đi tiếp theo là…",
+    `<form>${field("Tên chuyến đi", "name", t.name, "text", 'required maxlength="100" placeholder="Một chút Đà Lạt"')}${field("Điểm đến", "destination", t.destination, "text", 'required maxlength="100" placeholder="Đà Lạt"')}<div class="form-row">${field("Ngày khởi hành", "startDate", t.startDate, "date", "required")}${field("Số ngày", "days", t.days, "number", 'required min="1" max="14" step="1"')}</div>${field("Ngân sách toàn nhóm (VND)", "budget", t.budget, "number", 'required min="1" max="1000000000000" step="1"')}<p class="hint">Ngân sách là giới hạn dự kiến, chưa phải khoản chi.</p>${end(existing ? "Lưu thay đổi" : "Tạo chuyến đi")}`,
     async (f) => {
-      const t = await api("/trips", "POST", {
+      const res = await api(`/trips${existing ? "/" + existing.id : ""}`, existing ? "PUT" : "POST", {
         ...Object.fromEntries(f),
         days: Number(f.get("days")),
         budget: Number(f.get("budget")),
       });
       modal.close();
-      location.hash = `trip/${t.id}/people`;
+      if (existing) {
+        await dashboard();
+        toast("Đã cập nhật chuyến đi.");
+      } else {
+        location.hash = `trip/${res.id}/people`;
+      }
     },
   );
 }
@@ -616,6 +626,7 @@ document.addEventListener("click", async (ev) => {
         await api("/auth/logout", "POST", {});
         TripSync.close();
         S.trip = null;
+        S.trips = [];
         S.chat = {};
         S.draft = null;
         ImportUI.draft = null; ImportUI.files = []; ImportUI.thumbs?.clear();
@@ -626,8 +637,43 @@ document.addEventListener("click", async (ev) => {
         await route();
         break;
       case "new-trip":
-        newTrip();
+        tripForm();
         break;
+      case "edit-trip":
+        tripForm(b.dataset.id);
+        break;
+      case "delete-trip": {
+        const t = S.trips.find((x) => x.id === b.dataset.id);
+        confirmAction(
+          "Xóa chuyến đi?",
+          `Xóa vĩnh viễn “${t?.name || "chuyến đi này"}” cùng toàn bộ lịch trình, chi tiêu, checklist và hồ sơ đính kèm? Thao tác này không thể hoàn tác.`,
+          async () => {
+            await api(`/trips/${b.dataset.id}`, "DELETE");
+            if (S.trip?.id === b.dataset.id) {
+              TripSync.close();
+              S.trip = null;
+            }
+            await dashboard();
+            toast("Đã xóa chuyến đi.");
+          },
+          "Xóa chuyến đi",
+        );
+        break;
+      }
+      case "leave-trip": {
+        const t = S.trips.find((x) => x.id === b.dataset.id);
+        openModal(
+          "Xóa khỏi danh sách?",
+          `<p>${esc(`Bạn sẽ rời “${t?.name || "chuyến đi này"}” khỏi không gian của mình. Chuyến đi và dữ liệu vẫn được giữ cho chủ nhóm cùng các thành viên khác.`)}</p><form>${end("Xóa khỏi danh sách")}`,
+          async () => {
+            await api(`/trips/${b.dataset.id}/membership`, "DELETE");
+            modal.close();
+            await dashboard();
+            toast("Đã xóa chuyến đi khỏi danh sách.");
+          },
+        );
+        break;
+      }
       case "join":
         join();
         break;
