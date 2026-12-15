@@ -107,6 +107,8 @@ jobs:
       - run: dotnet restore src/TripSplit.Web/TripSplit.Web.csproj --locked-mode
       - run: dotnet build tests/TripSplit.Checks/TripSplit.Checks.csproj
       - run: node tests/mqtt-local.mjs
+      - name: Verify fixture can reuse its own broker and data volume
+        run: node tests/mqtt-local.mjs
       - run: node tests/mqtt-integration.mjs
       - name: Broker diagnostics on failure
         if: failure()

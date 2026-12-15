@@ -21,7 +21,11 @@ run(['run','--rm','--user','0','--entrypoint','sh','-v',configDir+':/mosquitto/c
 const check=spawnSync('docker',['inspect','tripsplit-mqtt-local'],{encoding:'utf8',windowsHide:true});
 if(check.status===0){
   const existing=JSON.parse(check.stdout)[0],source=existing.Mounts.find(m=>m.Destination==='/mosquitto/config')?.Source;
-  const normalize=p=>p?.replaceAll('\\','/').toLowerCase();
+  // Docker Desktop can report a Windows bind as /run/desktop/mnt/host/c/... after restart.
+  const normalize=p=>{
+    const path=p?.replaceAll('\\','/').toLowerCase();
+    return process.platform==='win32'?path?.replace(/^\/run\/desktop\/mnt\/host\/([a-z])\//,'$1:/'):path;
+  };
   if(existing.Config.Image!==image || ![normalize(dir),normalize(configDir)].includes(normalize(source)))throw Error('Existing broker container uses unrelated configuration; refusing to replace it.');
   // Replace only this fixture container, preserving its named data volume and host credentials.
   run(['stop','tripsplit-mqtt-local']);run(['rm','tripsplit-mqtt-local']);
