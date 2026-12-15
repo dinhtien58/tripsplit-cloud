@@ -6,6 +6,8 @@ Toolkit commit `c71984e`, [PR #5](https://github.com/dinhtien58/tripsplit-cloud/
 
 Module tiếp: nhánh `feature/mqtt-realtime`, outbox/Mosquitto authenticated ACL/SSE + DB fallback đã triển khai; versioned migration RealtimeOutbox. Local unit test rollback/audience/nonrecursive publish, broker thật local test auth/ACL/commit/SSE privacy/order/dedup/broker downtime/restart/reconnect đều đã qua. Browser tăng lên 12/12 desktop/mobile, có hai tài khoản cập nhật checklist và expense không reload. Bộ regression backend vẫn giữ 3.008 money, 22 migration, 17 budget, 36 itinerary, 19 AI retry, 35 import, 14 Maps assertions và 241 API checks. Git/CI cho MQTT được ghi khi hoàn tất gate.
 
+Commit chức năng MQTT `0ed4e2e`, [PR #6](https://github.com/dinhtien58/tripsplit-cloud/pull/6). CI Ubuntu lần đầu phát hiện file password do container root tạo khiến runner không chmod được; sửa bằng helper container đặt owner host/group broker và mode 0640, thêm chờ listener sẵn sàng. Không bỏ test hay bỏ authentication để qua CI. HEAD mới phải qua verify/browser/linux-smoke/mqtt trước merge.
+
 MQTT được coi DONE trong phạm vi một backend/SQLite với local broker, chưa chứng minh GCP/HA/load/retention tự động. Trạng thái đầy đủ của Wallet/Recap/Maps/Agent/Receipt/PWA bên dưới vẫn áp dụng. Tiếp theo là receipt line-item/manual entry và AI proposal/tool workflow.
 
 Chạy demo local đủ MQTT: `powershell -ExecutionPolicy Bypass -File deploy/run-local.ps1 -LocalMqtt`, cần Docker Engine đang chạy. Tài liệu [MQTT_SETUP](MQTT_SETUP.md). Credentials broker thử nghiệm tự sinh, không gửi qua chat.
