@@ -1,5 +1,15 @@
 # Checkpoint TripSplit — 15/12/2026
 
+## Checkpoint MQTT tiếp theo (supersedes dòng MQTT/kiểm thử cũ bên dưới)
+
+Toolkit commit `c71984e`, [PR #5](https://github.com/dinhtien58/tripsplit-cloud/pull/5) đã merge `1d93a1d` sau 6 checks backend/browser/linux-smoke thành công. [CI PR](https://github.com/dinhtien58/tripsplit-cloud/actions/runs/49544113616) kiểm chứng cài đúng artifact/Nginx/private-file backup/restart trên Ubuntu, không phải GCP.
+
+Module tiếp: nhánh `feature/mqtt-realtime`, outbox/Mosquitto authenticated ACL/SSE + DB fallback đã triển khai; versioned migration RealtimeOutbox. Local unit test rollback/audience/nonrecursive publish, broker thật local test auth/ACL/commit/SSE privacy/order/dedup/broker downtime/restart/reconnect đều đã qua. Browser tăng lên 12/12 desktop/mobile, có hai tài khoản cập nhật checklist và expense không reload. Bộ regression backend vẫn giữ 3.008 money, 22 migration, 17 budget, 36 itinerary, 19 AI retry, 35 import, 14 Maps assertions và 241 API checks. Git/CI cho MQTT được ghi khi hoàn tất gate.
+
+MQTT được coi DONE trong phạm vi một backend/SQLite với local broker, chưa chứng minh GCP/HA/load/retention tự động. Trạng thái đầy đủ của Wallet/Recap/Maps/Agent/Receipt/PWA bên dưới vẫn áp dụng. Tiếp theo là receipt line-item/manual entry và AI proposal/tool workflow.
+
+Chạy demo local đủ MQTT: `powershell -ExecutionPolicy Bypass -File deploy/run-local.ps1 -LocalMqtt`, cần Docker Engine đang chạy. Tài liệu [MQTT_SETUP](MQTT_SETUP.md). Credentials broker thử nghiệm tự sinh, không gửi qua chat.
+
 Tiếp tục source main `0c59558` và giữ toàn bộ thay đổi freeform import chưa commit từ phiên trước. Không tạo tài nguyên GCP hoặc gọi Maps/Gemini thật trong checkpoint này. Không có key nào cần gửi qua chat.
 
 | Chức năng | Trước | Hiện tại | Kiểm chứng / giới hạn |

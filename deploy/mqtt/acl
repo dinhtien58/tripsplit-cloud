@@ -1,0 +1,5 @@
+user tripsplit-app
+topic readwrite tripsplit/trips/+/events
+
+user tripsplit-observer
+topic read tripsplit/trips/+/events

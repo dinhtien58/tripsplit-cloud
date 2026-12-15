@@ -34,6 +34,8 @@ Activity POST/PUT cũ thêm `endTime,travelMinutes,restMinutes,notes,bookingInfo
 Chi tiết ràng buộc và giới hạn: [SMART_ITINERARY.md](SMART_ITINERARY.md). `/plan` cũ vẫn tạo thêm hoạt động, `/itinerary/proposals` sắp xếp các hoạt động đã có; cả hai cần xác nhận.
 # Travel toolkit / Maps API bổ sung
 
+Realtime bổ sung: GET `/api/trips/{id}/sync` trả mqttEnabled/mqttConnected/pending cho trip được phép xem; GET `/api/trips/{id}/events` là SSE cookie-auth, tối đa 6 stream/tài khoản. Hỗ trợ Last-Event-ID hoặc `?since=N`, event ready/trip-update, chỉ gửi ID/type, lọc AudienceId của task cá nhân, heartbeat và renew mỗi 5 phút. Không cache API/stream. SSE replay từ DB không phải lệnh ghi dữ liệu.
+
 Tất cả endpoint dưới đây nằm trong `/api/trips/{id}`, yêu cầu cookie đăng nhập và quyền vào chuyến đi. POST/PUT/DELETE yêu cầu `X-CSRF-TOKEN`. JSON/file responses `Cache-Control: no-store`. Không trả Server Maps key hoặc đường dẫn private storage.
 
 | Endpoint | Nội dung |

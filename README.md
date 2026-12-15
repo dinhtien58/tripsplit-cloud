@@ -10,7 +10,7 @@
 - Checkpoint hiện tại: [v1.2.0](https://github.com/dinhtien58/tripsplit-cloud/releases/tag/v1.2.0), Smart Budget + Smart Itinerary đã merge; [tiến độ toàn phạm vi](docs/IMPLEMENTATION_ROADMAP.md).
 - Google Cloud Compute Engine: **chưa xác nhận triển khai**. Cần Project ID, billing và quyền triển khai; không coi localhost hoặc GitHub là website cloud hoàn thiện.
 - Gemini: tích hợp backend đã có; cần cấu hình API key và model còn được tài khoản hỗ trợ. Không có key thì giao diện ghi rõ chế độ theo quy tắc / tra cứu DB, không giả làm AI.
-- MQTT: chưa triển khai; xem [đối chiếu yêu cầu](docs/REQUIREMENTS.md).
+- MQTT: đã có outbox + Mosquitto có authentication/ACL + SSE relay và fallback DB/polling, đã test broker thật local; [cách chạy và demo](docs/MQTT_SETUP.md). Chưa kiểm chứng broker trên GCP.
 - Nhánh triển khai tiếp: checklist, ví hồ sơ riêng tư, recap/CSV/in PDF và PWA đã có kiểm thử local; Maps có provider/UI và test không dùng khóa. Xem [checkpoint mới](docs/CHECKPOINT_TRAVEL_TOOLKIT.md).
 
 ## Chức năng
@@ -39,6 +39,8 @@ dotnet run --project src/TripSplit.Web/TripSplit.Web.csproj --urls http://127.0.
 Mở `http://127.0.0.1:5078`, tạo tài khoản rồi bấm **Tạo chuyến đi mẫu**. Dữ liệu mẫu được tạo riêng trong tài khoản, không có mật khẩu mặc định hoặc nhóm công khai dùng chung.
 
 Trên máy Windows hiện tại có thể dùng `powershell -ExecutionPolicy Bypass -File deploy/run-local.ps1` (tự tìm SDK trong PATH hoặc `.tools` cạnh repository). Nhập khóa sau: copy `.env.example` → `.env.local`, mở file này bằng trình soạn thảo riêng rồi chạy lại script. Tên biến chính thức: `Ai__ApiKey`, `Ai__Model`, `GoogleMaps__BrowserApiKey`, `GoogleMaps__ServerApiKey`. Không cần gửi khóa qua chat. [Hướng dẫn Maps](docs/GOOGLE_MAPS_SETUP.md) · [Hướng dẫn Google Cloud từng bước](docs/DEPLOYMENT.md).
+
+Để demo MQTT local, bật Docker Desktop rồi thêm `-LocalMqtt` vào lệnh chạy local. Script tự tạo broker loopback và credentials thử nghiệm, không yêu cầu key Google. Mở hai tài khoản cùng trip để test đồng bộ.
 
 Mặc định DB và khóa bảo vệ phiên nằm trong `src/TripSplit.Web/data/`. Có thể đặt biến môi trường `DataDirectory` đến thư mục khác. Thư mục dữ liệu không được commit.
 

@@ -4,6 +4,8 @@
 
 See [CHECKPOINT_TRAVEL_TOOLKIT](CHECKPOINT_TRAVEL_TOOLKIT.md). Checklist basic scope implemented/tested; Wallet, Recap and PWA implemented with explicit remaining scope. Maps Search/Details/Routes/Matrix/UI ready for configuration; optimizer preview partial. Freeform import from the prior session retained and tested. MQTT, receipt line-item workflow and full agent are the next modules. No live Cloud/Maps evidence. Earlier tables below are historical.
 
+MQTT checkpoint supersedes its pending status above: implemented durable atomic outbox, authenticated/ACL Mosquitto, verified post-commit publish, authorized SSE replay and browser polling fallback. Real local broker fault/restart tests and 12 desktop/mobile browser flows passed. See MQTT_SETUP; Cloud broker/HA/retention/load remain unverified. Receipt line items/manual flow and full agent are next independent work.
+
 Status vocabulary: DONE = implemented and verified against the stated criteria; PARTIAL = some functionality exists; READY FOR CONFIGURATION = implemented provider path awaiting credentials/live validation; BLOCKED = required access/approval unavailable; NOT STARTED = no implementation yet.
 
 ## Current checkpoint

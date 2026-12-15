@@ -1,7 +1,8 @@
 "use strict";
-const VERSION = 'tripsplit-shell-v2';
+const VERSION = 'tripsplit-shell-v3';
 const PUBLIC = ['/', '/index.html', '/styles.css', '/app.js', '/budget.js', '/itinerary.js', '/import.js', '/travel.js', '/pwa.js', '/offline.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png'];
 PUBLIC.push('/maps.js');
+PUBLIC.push('/sync.js');
 self.addEventListener('install', event => event.waitUntil(caches.open(VERSION).then(cache=>cache.addAll(PUBLIC))));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('tripsplit-') && k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('message', event=>{if(event.data==='ACTIVATE_UPDATE')self.skipWaiting();});

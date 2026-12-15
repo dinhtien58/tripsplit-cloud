@@ -192,6 +192,10 @@ public class ImportDraft
 }
 public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 {
+    public DbSet<TripEvent> Events => Set<TripEvent>();
+    public override int SaveChanges(bool acceptAllChangesOnSuccess) { TripEvents.Capture(this); return base.SaveChanges(acceptAllChangesOnSuccess); }
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    { TripEvents.Capture(this); return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken); }
     public DbSet<ChecklistItem> Checklist => Set<ChecklistItem>();
     public DbSet<WalletDocument> Wallet => Set<WalletDocument>();
     public DbSet<Account> Accounts => Set<Account>();
@@ -212,6 +216,9 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     protected override void OnModelCreating(ModelBuilder m)
     {
         m.ConfigureTravel();
+        m.Entity<TripEvent>().HasOne<Trip>().WithMany().HasForeignKey(x => x.TripId);
+        m.Entity<TripEvent>().HasIndex(x => new { x.TripId, x.Id });
+        m.Entity<TripEvent>().HasIndex(x => new { x.PublishedAt, x.Id });
         m.Entity<Account>().HasIndex(x => x.Email).IsUnique();
         m.Entity<Trip>().HasIndex(x => x.InviteCode).IsUnique();
         m.Entity<TripAccess>().HasKey(x => new { x.TripId, x.AccountId });

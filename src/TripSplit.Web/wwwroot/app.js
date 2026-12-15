@@ -215,6 +215,7 @@ function shell() {
       map: () => MapsUI.render(),
     })[S.tab] || overview
   )();
+  TripSync.connect(t.id);
 }
 function overview() {
   const t = S.trip;
@@ -577,6 +578,7 @@ async function refresh() {
 async function route() {
   try {
     const h = location.hash.slice(1);
+    if(!h.startsWith('trip/')) { TripSync.close(); S.trip = null; }
     if (h === "about") {
       about();
       return;
@@ -598,10 +600,12 @@ async function route() {
       S.stamp = JSON.stringify(S.trip);
       shell();
     } else {
+      TripSync.close();
       S.trip = null;
       await dashboard();
     }
   } catch (e) {
+    TripSync.close(); S.trip = null;
     app.innerHTML = `<div class="empty"><h2>Chưa mở được nội dung</h2><p>${esc(e.message)}</p><a class="btn" href="#">Về trang chuyến đi</a></div>`;
   }
 }
@@ -621,6 +625,7 @@ document.addEventListener("click", async (ev) => {
         break;
       case "logout":
         await api("/auth/logout", "POST", {});
+        TripSync.close();
         S.trip = null;
         S.chat = {};
         S.draft = null;
@@ -796,6 +801,7 @@ setInterval(async () => {
       S.stamp = stamp;
       shell();
     }
+    else if(TripSync.fallback() && ['checklist','wallet','recap'].includes(S.tab)) await TravelUI.render(S.tab);
   } catch {}
 }, 15000);
 async function initialize() {

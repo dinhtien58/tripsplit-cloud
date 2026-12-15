@@ -22,6 +22,7 @@ const server = spawn(
       Ai__ApiKey: "",
       GoogleMaps__ServerApiKey: "",
       GoogleMaps__BrowserApiKey: "",
+      Mqtt__Enabled: "false",
       Logging__LogLevel__Default: "Warning",
     },
     stdio: "inherit",
