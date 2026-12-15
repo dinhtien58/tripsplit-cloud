@@ -14,3 +14,12 @@
 - So sánh 5 phương án dựa trên dữ liệu nhập, preview/apply có revision/fingerprint, giữ nguyên mốc cố định và ledger.
 - Thêm migration an toàn, kiểm thử nâng DB budget hiện có, 36 assertions lịch trình, 32 UAT assertions và desktop/mobile E2E.
 - Chưa có Google Maps, weather, Wallet hoặc MQTT; không gọi provider thật trong thay đổi này.
+# 1.4.0 — Travel toolkit checkpoint
+
+- Giữ và kiểm thử tiếp thay đổi freeform import từ phiên trước; sửa accessible label cho select để rà soát/chuyển loại dòng trên desktop/mobile.
+- Checklist task/hành lý, privacy cá nhân, assignment/deadline/priority, progress và sáu mẫu chống lặp.
+- Travel wallet metadata/liên kết, private server file storage, upload/download/delete có authorization, ảnh preview và tìm kiếm/lọc.
+- Recap deterministic, CSV chống formula injection và in/lưu PDF bằng trình duyệt.
+- PWA manifest/icons/public-only shell cache/offline fallback/install/update prompt.
+- Places New/Routes/Matrix integration, browser/server key isolation, Place ID links và feasible route comparison preview. Live Maps chưa kiểm chứng.
+- Versioned migrations giữ dữ liệu cũ, .env.example/local loader và hướng dẫn Google Cloud.

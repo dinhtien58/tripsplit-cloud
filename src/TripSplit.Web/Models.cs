@@ -50,6 +50,7 @@ public class Traveler
 }
 public class Activity
 {
+    public string GooglePlaceId { get; set; } = "";
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string TripId { get; set; } = "";
     public int Day { get; set; } = 1;
@@ -177,8 +178,22 @@ public class CostPlan
     public int Version { get; set; } = 1;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
+public class ImportDraft
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string TripId { get; set; } = "";
+    public string AccountId { get; set; } = "";
+    public string SourceName { get; set; } = "";
+    public string SourceHash { get; set; } = "";
+    public string Fingerprint { get; set; } = "";
+    public string Json { get; set; } = "";
+    public bool Applied { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
 public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 {
+    public DbSet<ChecklistItem> Checklist => Set<ChecklistItem>();
+    public DbSet<WalletDocument> Wallet => Set<WalletDocument>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Trip> Trips => Set<Trip>();
     public DbSet<TripAccess> Access => Set<TripAccess>();
@@ -193,8 +208,10 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<BudgetAllocation> BudgetAllocations => Set<BudgetAllocation>();
     public DbSet<CostPlan> CostPlans => Set<CostPlan>();
     public DbSet<ItineraryProposal> ItineraryProposals => Set<ItineraryProposal>();
+    public DbSet<ImportDraft> ImportDrafts => Set<ImportDraft>();
     protected override void OnModelCreating(ModelBuilder m)
     {
+        m.ConfigureTravel();
         m.Entity<Account>().HasIndex(x => x.Email).IsUnique();
         m.Entity<Trip>().HasIndex(x => x.InviteCode).IsUnique();
         m.Entity<TripAccess>().HasKey(x => new { x.TripId, x.AccountId });
@@ -224,6 +241,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         m.Entity<Expense>().HasIndex(x => new { x.TripId, x.Day, x.Category });
         m.Entity<ItineraryProposal>().HasOne<Trip>().WithMany().HasForeignKey(x => x.TripId);
         m.Entity<ItineraryProposal>().HasIndex(x => new { x.TripId, x.CreatedAt });
+        m.Entity<ImportDraft>().HasOne<Trip>().WithMany().HasForeignKey(x => x.TripId);
+        m.Entity<ImportDraft>().HasIndex(x => new { x.TripId, x.SourceHash }).IsUnique();
     }
 }
 public record AuthInput(string Email, string Password, string? Name);

@@ -23,3 +23,10 @@ Expense + Shares là sổ chi thực, Settlement thay đổi công nợ nhưng k
 SchemaUpgrader nhận diện baseline v1, sao lưu và chạy EF migrations có phiên bản. DB/keys nằm ngoài publish. Mục tiêu cloud: Compute Engine Ubuntu, Nginx → Kestrel loopback, systemd, persistent disk. Script Linux và smoke CI hiện có không chứng minh đã có VM Google Cloud.
 
 Maps, weather, receipts, wallet, checklist và MQTT chưa triển khai ở checkpoint này; xem roadmap. Không có service worker, không cache API. Provider chưa cấu hình không được gắn nhãn tích hợp thật.
+# Bổ sung travel toolkit
+
+`TravelEndpoints` dùng cùng TripQueries authorization, CSRF middleware và SQLite write transaction. `ChecklistItem` có privacy theo creator; `WalletDocument` liên kết metadata theo trip. File qua `IPrivateStorage` → local `DataDirectory/private-wallet`; chỉ authorized route đọc file. Service worker chỉ giữ shell asset công khai.
+
+`IMapsProvider` → `GoogleMapsProvider` (HttpClient có timeout, field mask hẹp, khóa server trong header). Browser key được cấp riêng cho Maps JavaScript API. DB chỉ thêm Place ID vào activity. `MapRouteOptimizer` tiêu thụ ma trận request hiện tại, sinh bản so sánh không ghi DB, giữ mốc cố định. Lỗi provider không làm thay đổi ledger/lịch.
+
+Recap tái sử dụng BudgetEngine/Money; không có phép tính tài chính chính thức từ AI. Không có GCS adapter/MQTT relay trong checkpoint toolkit đầu tiên.

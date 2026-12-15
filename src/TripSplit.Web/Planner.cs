@@ -11,11 +11,19 @@ public class Planner(IHttpClientFactory clients, IConfiguration config)
     public bool Configured => !string.IsNullOrWhiteSpace(config["Ai:ApiKey"]);
     public string Model => config["Ai:Model"] ?? "gemini-flash-lite-latest";
 
-    public async Task<string> Ask(string system, object data, bool json, CancellationToken ct)
+    public async Task<string> Ask(string system, object data, bool json, CancellationToken ct, byte[]? document = null, string? mimeType = null, IReadOnlyList<ImportDocument>? documents = null)
     {
         if (!Configured) throw new InvalidOperationException("Chưa cấu hình khóa Gemini trên máy chủ. Bạn vẫn có thể lập lịch thủ công hoặc dùng bản gợi ý theo quy tắc.");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(70));
+        object[] parts = document is null ? [new { text = JsonSerializer.Serialize(data, Json) }]
+            : [new { text = JsonSerializer.Serialize(data, Json) }, new { inlineData = new { mimeType, data = Convert.ToBase64String(document) } }];
+        if(documents is {Count:>0})
+        {
+            var all=new List<object>{new {text=JsonSerializer.Serialize(data,Json)}};
+            for(var i=0;i<documents.Count;i++){var d=documents[i];all.Add(new{text=$"Ảnh {i+1}: {d.Name}"});all.Add(new{inlineData=new{mimeType=d.MimeType,data=Convert.ToBase64String(d.Data)}});}
+            parts=all.ToArray();
+        }
         try
         {
             var client = clients.CreateClient("ai");
@@ -27,7 +35,7 @@ public class Planner(IHttpClientFactory clients, IConfiguration config)
                 req.Content = JsonContent.Create(new
                 {
                     systemInstruction = new { parts = new[] { new { text = system } } },
-                    contents = new[] { new { role = "user", parts = new[] { new { text = JsonSerializer.Serialize(data, Json) } } } },
+                    contents = new[] { new { role = "user", parts } },
                     generationConfig = json ? (object)new { responseMimeType = "application/json", maxOutputTokens = 8192 }
                         : new { maxOutputTokens = 2048 }
                 });

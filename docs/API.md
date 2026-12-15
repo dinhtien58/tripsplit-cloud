@@ -32,3 +32,28 @@ HTTP 400: input sai; 401: chưa đăng nhập; 403: sai vai trò; 404: chuyến/
 Activity POST/PUT cũ thêm `endTime,travelMinutes,restMinutes,notes,bookingInfo,status,kind,fixedRole,locked,version,openingTime,closingTime,hoursSource,hoursConfirmed`. Trường mới có mặc định tương thích. Edit cần version hiện tại; client v1 chỉ được edit khi Activity.Version vẫn 1. Không đổi trạng thái khóa bằng PUT; dùng endpoint riêng. Trip GET trả ItineraryVersion và toàn bộ metadata mới. API ghi vẫn yêu cầu CSRF; đề xuất/apply giới hạn 60 request/5 phút/tài khoản, không dùng quota Gemini.
 
 Chi tiết ràng buộc và giới hạn: [SMART_ITINERARY.md](SMART_ITINERARY.md). `/plan` cũ vẫn tạo thêm hoạt động, `/itinerary/proposals` sắp xếp các hoạt động đã có; cả hai cần xác nhận.
+# Travel toolkit / Maps API bổ sung
+
+Tất cả endpoint dưới đây nằm trong `/api/trips/{id}`, yêu cầu cookie đăng nhập và quyền vào chuyến đi. POST/PUT/DELETE yêu cầu `X-CSRF-TOKEN`. JSON/file responses `Cache-Control: no-store`. Không trả Server Maps key hoặc đường dẫn private storage.
+
+| Endpoint | Nội dung |
+| --- | --- |
+| GET /checklist | items, completed, total, templates; lọc công việc cá nhân theo tài khoản |
+| POST /checklist | ChecklistInput: title, category task/packing, visibility shared/personal, assignedTo nullable traveler ID, deadline yyyy-MM-dd, priority low/normal/high, completed |
+| PUT /checklist/{itemId} | Cùng payload + version; 409 nếu stale; chỉ người tạo đổi visibility |
+| DELETE /checklist/{itemId}?version=N | Chỉ người tạo/chủ nhóm, công việc cá nhân vẫn chỉ người tạo |
+| POST /checklist/templates | `{ "template": "family" }`; friends/international/beach/resort/adventure cũng hỗ trợ |
+| GET, POST /wallet | Danh sách hoặc tạo metadata; title bắt buộc, category, bookingCode, checkIn/checkOut yyyy-MM-ddTHH:mm, paymentStatus, notes, activityId/travelerId/expenseId nullable |
+| PUT /wallet/{docId} | Metadata + version; creator/owner |
+| POST /wallet/{docId}/file?version=N | Multipart một file `file`, PDF/PNG/JPEG tối đa 8 MB; creator/owner |
+| GET /wallet/{docId}/file | Kiểm tra membership mỗi lần; ảnh preview, PDF download; `?download=1` tải ảnh |
+| DELETE /wallet/{docId}?version=N | Creator/owner; xóa metadata rồi file, bảo toàn dữ liệu tài chính |
+| GET /recap | budget report, balances, transfers, completedActivities, visitedPlaces, journal; distanceMeters nullable |
+| GET /recap.csv | Báo cáo planned/actual theo ngày/người/danh mục; UTF-8 CSV chống formula injection |
+| GET /maps/config | browserConfigured, serverConfigured, browserApiKey (khóa công khai có restriction) |
+| POST /maps/search | `{ "query": "quán cà phê Đà Lạt" }`; tối đa 8 kết quả Places New |
+| PUT /activities/{aid}/place | `{ "placeId": "GOOGLE_PLACE_ID", "version": 1 }`; khóa cần mở trước, Place ID rỗng để bỏ liên kết |
+| POST /maps/day | `{ "day": 1, "mode": "DRIVE" }`; DRIVE/WALK/BICYCLE, 1–12 hoạt động đều cần Place ID |
+| POST /maps/optimize | Cùng payload, 2–10 điểm; previewOnly=true hoặc 422 nếu chưa có phương án khả thi |
+
+Maps giới hạn 20 yêu cầu/5 phút/tài khoản; thiếu cấu hình 503, quota 429, provider upstream lỗi 502, timeout 504. Chưa gọi Google thật trong kiểm thử tự động. Provider results không được persist.

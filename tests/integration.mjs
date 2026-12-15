@@ -5,11 +5,13 @@ import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 import { budgetScenarios } from './budget-scenarios.mjs';
 import { itineraryScenarios } from './itinerary-scenarios.mjs';
+import { importScenarios } from './import-scenarios.mjs';
+import { travelScenarios } from './travel-scenarios.mjs';
 const root = resolve(import.meta.dirname, ".."),
   data = mkdtempSync(join(tmpdir(), "tripsplit-test-"));
 const base = "http://127.0.0.1:5197";
 const executable = process.env.DOTNET_EXE || "dotnet";
-const dll = resolve(
+const dll = process.env.TRIPSPLIT_WEB_DLL || resolve(
   root,
   "src/TripSplit.Web/bin/Debug/net10.0/TripSplit.Web.dll",
 );
@@ -24,6 +26,8 @@ function launch() {
       DataDirectory: data,
       ASPNETCORE_ENVIRONMENT: "Development",
       Ai__ApiKey: "",
+      GoogleMaps__ServerApiKey: "",
+      GoogleMaps__BrowserApiKey: "",
       Logging__LogLevel__Default: "Warning",
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -283,10 +287,17 @@ try {
   checks += 2;
   const budgetTrip=await budgetScenarios({owner:a,guest,stranger,base});
   const itineraryTrip=await itineraryScenarios({owner:a,guest,stranger});
+  const importedTrip=await importScenarios({owner:a,guest,stranger,data,base});
+  const travelTrip=await travelScenarios({owner:a,guest,stranger,base});
+  const mapsConfig=await a.request(p+'/maps/config');
+  assert.equal(mapsConfig.serverConfigured,false);assert.equal(mapsConfig.browserApiKey,'');assert.equal(mapsConfig.serverApiKey,undefined);
+  await stranger.request(p+'/maps/config','GET',undefined,404);
+  await a.request(p+'/maps/search','POST',{query:'Đà Lạt'},503);
   // Restart with the same data directory; DB and encrypted login session must survive.
   await stop();
   launch();
   await ready();
+  assert.equal((await a.request('/api/trips/'+travelTrip.id+'/checklist')).total,5);
   result = await a.request(p);
   assert.equal(result.expenses.length, 3);
   assert.equal(result.travelers.length, 3);
@@ -295,6 +306,9 @@ try {
   const persistedBudget=await a.request('/api/trips/'+budgetTrip.id+'/budget');
   assert.equal(persistedBudget.actual,budgetTrip.actual);
   assert.equal(persistedBudget.version,2);
+  checks+=2;
+  assert.equal((await a.request('/api/trips/'+importedTrip.id)).expenses.length,1);
+  assert.equal((await a.request('/api/trips/'+importedTrip.id+'/imports/'+importedTrip.draft)).applied,true);
   checks+=2;
   const persistedItinerary=await a.request('/api/trips/'+itineraryTrip.id);
   assert.equal(persistedItinerary.activities.find(a=>a.id===itineraryTrip.anchor).locked,true);

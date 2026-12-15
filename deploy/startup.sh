@@ -16,8 +16,14 @@ fi
 release_dir="/opt/tripsplit/releases/$(date -u +%Y%m%dT%H%M%S)-$$"
 install -d -m 0755 "$release_dir"
 archive="$(mktemp --suffix=.tar.gz)"
-curl --fail --location --retry 5 'https://github.com/dinhtien58/tripsplit-cloud/releases/latest/download/tripsplit-linux-x64.tar.gz' -o "$archive"
+if [ -n "${TRIPSPLIT_ARCHIVE:-}" ]; then
+    cp -- "$TRIPSPLIT_ARCHIVE" "$archive"
+else
+    curl --fail --location --retry 5 'https://github.com/dinhtien58/tripsplit-cloud/releases/latest/download/tripsplit-linux-x64.tar.gz' -o "$archive"
+fi
 tar -xzf "$archive" -C "$release_dir"
+test -f "$release_dir/TripSplit.Web"
+test -f "$release_dir/deploy/tripsplit.service"
 chmod 0755 "$release_dir/TripSplit.Web"
 # Release contains app and reviewed infrastructure configuration, never DB or secrets.
 install -m 0644 "$release_dir/deploy/tripsplit.service" /etc/systemd/system/tripsplit.service

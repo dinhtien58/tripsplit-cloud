@@ -17,3 +17,6 @@ Nguồn đã đọc: BaiTap_GoogleCloud.docx, PowerPoint bài tập 18 slide, t�
 Ý tưởng đáp ứng hướng xây ứng dụng web có DB trên cloud. Để nộp như một bài đã hoàn thành triển khai, vẫn cần VM GCP hoạt động và các mục giảng viên xác nhận là bắt buộc. GitHub, bản Linux release và CI không thay thế minh chứng Google Cloud.
 
 Demo có thể thực hiện cục bộ: tạo gia đình → budget/cost plan → mốc bay/hotel khóa → so sánh phương án → ghi chi/chia tiền → quyết toán → restart. Các giá/địa điểm/booking demo đều ghi chưa xác minh; mưa, voting nâng cao, wallet và MQTT chưa có luồng demo hoàn chỉnh.
+# Bổ sung checkpoint travel toolkit
+
+Checklist, ví file riêng tư, recap/CSV/in PDF, PWA và Maps abstraction/UI đã có code/test; xem CHECKPOINT_TRAVEL_TOOLKIT.md. Chưa có GCP URL/HTTPS/provider Maps thật/MQTT, không dùng các kiểm thử local hoặc Linux CI làm bằng chứng triển khai Google Cloud. Các nhận xét "chưa có wallet" bên dưới thuộc checkpoint trước.
