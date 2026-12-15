@@ -9,3 +9,8 @@
 7. Ghi chi thực và chọn chia đều hoặc nhập phần riêng cho từng người. Kiểm tra Công nợ trước khi ghi nhận quyết toán. Đây là ghi sổ, không chuyển tiền ngân hàng.
 
 Không có key: khung theo quy tắc và tra cứu DB vẫn dùng được; đây không phải Gemini. Không có Maps: số phút đi lại là tự nhập, không có quãng đường thật. Chưa hỗ trợ PWA offline hay đồng bộ MQTT.
+# Checklist, hồ sơ, tổng kết và bản đồ
+
+Xem [TRAVEL_TOOLKIT](TRAVEL_TOOLKIT.md) cho checklist cá nhân/nhóm, sáu mẫu, ví hồ sơ với upload riêng tư, recap/CSV/in PDF và cách cài PWA. Ví chia sẻ tài liệu cho cả nhóm; tránh đưa giấy tờ không muốn các thành viên đọc.
+
+Maps: [cách tạo và nhập hai khóa](GOOGLE_MAPS_SETUP.md). Không có key vẫn dùng được các chức năng cơ bản. [Chạy local và triển khai Google Cloud](DEPLOYMENT.md). Không gửi khóa qua chat.

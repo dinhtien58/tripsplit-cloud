@@ -27,10 +27,15 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 builder.Services.AddAuthorization();
 builder.Services.AddAntiforgery(o => { o.HeaderName = "X-CSRF-TOKEN"; o.Cookie.Name = "tripsplit.csrf"; });
 builder.Services.AddHttpClient("ai", c => c.Timeout = TimeSpan.FromSeconds(75));
+builder.Services.AddHttpClient("maps", c => c.Timeout = TimeSpan.FromSeconds(30));
+builder.Services.AddScoped<IMapsProvider, GoogleMapsProvider>();
 builder.Services.AddScoped<Planner>();
+builder.Services.AddSingleton<IPrivateStorage>(new LocalPrivateStorage(Path.Combine(dataDir, "private-wallet")));
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = 429;
+    o.AddPolicy("maps", c => RateLimitPartition.GetFixedWindowLimiter(c.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(5), QueueLimit = 0 }));
     o.AddPolicy("auth", c => RateLimitPartition.GetFixedWindowLimiter(c.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(5), QueueLimit = 0 }));
     o.AddPolicy("ai", c => RateLimitPartition.GetFixedWindowLimiter(c.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown",
@@ -52,12 +57,16 @@ app.Use(async (ctx, next) =>
     ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
     ctx.Response.Headers["Referrer-Policy"] = "same-origin";
     ctx.Response.Headers["X-Frame-Options"] = "DENY";
-    ctx.Response.Headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+    var mapsCsp = !string.IsNullOrWhiteSpace(app.Configuration["GoogleMaps:BrowserApiKey"]);
+    ctx.Response.Headers["Content-Security-Policy"] = mapsCsp
+        ? "default-src 'self'; script-src 'self' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://*.gstatic.com https://*.google.com; worker-src 'self' blob:; frame-src https://www.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        : "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
     if (ctx.Request.Path.StartsWithSegments("/api")) ctx.Response.Headers.CacheControl = "no-store";
     try { await next(); }
     catch (BadHttpRequestException ex) { ctx.Response.StatusCode = ex.StatusCode; await ctx.Response.WriteAsJsonAsync(new { error = "Dữ liệu gửi lên sai định dạng hoặc vượt giới hạn." }); }
     catch (ArgumentException ex) { ctx.Response.StatusCode = 400; await ctx.Response.WriteAsJsonAsync(new { error = ex.Message }); }
     catch (ConflictException ex) { ctx.Response.StatusCode = 409; await ctx.Response.WriteAsJsonAsync(new { error = ex.Message }); }
+    catch (MapsException ex) { ctx.Response.StatusCode = ex.Status; await ctx.Response.WriteAsJsonAsync(new { error = ex.Message }); }
     catch (AntiforgeryValidationException) { ctx.Response.StatusCode = 400; await ctx.Response.WriteAsJsonAsync(new { error = "Phiên xác thực đã thay đổi. Hãy tải lại trang." }); }
     catch (InvalidOperationException ex)
     { ctx.Response.StatusCode = 422; await ctx.Response.WriteAsJsonAsync(new { error = ex.Message.Contains("AI") || ex.Message.Contains("Gemini") ? ex.Message : "Không thể thực hiện thao tác. Hãy tải lại dữ liệu." }); }
@@ -70,6 +79,9 @@ app.Use(async (ctx, next) =>
 app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter();
 app.Use(async (ctx, next) =>
 {
+    var importLimit = ctx.GetEndpoint()?.Metadata.GetMetadata<ImportBodyLimit>();
+    if (importLimit != null && ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } bodyLimit)
+        bodyLimit.MaxRequestBodySize = importLimit.Bytes;
     if (ctx.Request.Path.StartsWithSegments("/api") && !HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method))
         await ctx.RequestServices.GetRequiredService<IAntiforgery>().ValidateRequestAsync(ctx);
     await next();
@@ -104,6 +116,9 @@ app.MapPost("/api/auth/logout", async (HttpContext c) => { await c.SignOutAsync(
 var api = app.MapGroup("/api").RequireAuthorization();
 api.MapBudget();
 api.MapItinerary();
+api.MapImports();
+api.MapTravel();
+api.MapMaps();
 api.MapGet("/trips", async (AppDb db, HttpContext c) =>
 {
     var uid = Uid(c);
@@ -147,14 +162,17 @@ api.MapPut("/trips/{id}/travelers/{pid}", async (string id, string pid, Traveler
 });
 api.MapDelete("/trips/{id}/travelers/{pid}", async (string id, string pid, AppDb db, HttpContext c) =>
 {
+    using var tx = await BudgetEndpoints.Write(db);
     var t = await Load(db, id, Uid(c)); if (t == null) return Results.NotFound(); if (t.OwnerId != Uid(c)) return Results.Forbid();
     var p = t.Travelers.SingleOrDefault(x => x.Id == pid); if (p == null) return Results.NotFound();
     if (t.Expenses.Any(x => x.PaidBy == pid || x.Shares.Any(s => s.TravelerId == pid)) || t.Settlements.Any(x => x.FromId == pid || x.ToId == pid))
         return Results.Conflict(new { error = "Người này đã có giao dịch. Hãy giữ hồ sơ để bảo toàn sổ chi tiêu." });
     if (t.Activities.Any(a => JsonSerializer.Deserialize<string[]>(a.ParticipantIdsJson)!.Contains(pid))) return Results.Conflict(new { error = "Hãy bỏ người này khỏi các hoạt động trước khi xóa hồ sơ." });
     if (t.CostPlans.Any(x => BudgetEngine.Participants(x.ParticipantIdsJson).Contains(pid))) return Results.Conflict(new { error = "Người này còn tham gia khoản dự kiến." });
+    if (await db.Checklist.AnyAsync(x => x.TripId == id && x.AssignedTo == pid) || await db.Wallet.AnyAsync(x => x.TripId == id && x.TravelerId == pid))
+        return Results.Conflict(new { error = "Người này còn được liên kết với checklist hoặc hồ sơ du lịch. Bỏ liên kết trước khi xóa." });
     db.BudgetAllocations.RemoveRange(t.BudgetAllocations.Where(x => x.Dimension == "member" && x.Key == pid));
-    db.Travelers.Remove(p); await db.SaveChangesAsync(); return Results.Ok();
+    db.Travelers.Remove(p); await db.SaveChangesAsync(); await tx.CommitAsync(); return Results.Ok();
 });
 api.MapPost("/trips/{id}/activities", async (string id, ActivityInput input, AppDb db, HttpContext c) =>
 {
@@ -182,6 +200,7 @@ api.MapDelete("/trips/{id}/activities/{aid}", async (string id, string aid, AppD
     if (a.Locked) return Results.Conflict(new { error = "Chủ nhóm cần mở khóa trước khi xóa hoạt động." });
     if (t.Expenses.Any(x => x.ActivityId == aid)) return Results.Conflict(new { error = "Hoạt động đã có khoản chi; không xóa để giữ liên kết dữ liệu." });
     if (t.CostPlans.Any(x => x.ActivityId == aid)) return Results.Conflict(new { error = "Hoạt động đã có khoản dự kiến liên kết." });
+    if (await db.Wallet.AnyAsync(x => x.TripId == id && x.ActivityId == aid)) return Results.Conflict(new { error = "Bỏ liên kết hồ sơ du lịch trước khi xóa hoạt động." });
     db.Activities.Remove(a); t.ItineraryVersion++; await db.SaveChangesAsync(); await tx.CommitAsync(); return Results.Ok();
 });
 api.MapPost("/trips/{id}/activities/{aid}/feedback", async (string id, string aid, FeedbackInput input, AppDb db, HttpContext c) =>
@@ -235,6 +254,7 @@ api.MapDelete("/trips/{id}/expenses/{eid}", async (string id, string eid, AppDb 
     var t = await Load(db, id, Uid(c)); if (t == null) return Results.NotFound(); var e = t.Expenses.SingleOrDefault(x => x.Id == eid); if (e == null) return Results.NotFound();
     if (t.OwnerId != Uid(c) && e.CreatedBy != Uid(c)) return Results.Forbid();
     if (t.Settlements.Count > 0) return Results.Conflict(new { error = "Đã có thanh toán. Hãy hoàn tác các thanh toán trước khi xóa khoản chi." });
+    if (await db.Wallet.AnyAsync(x => x.TripId == id && x.ExpenseId == eid)) return Results.Conflict(new { error = "Bỏ liên kết hồ sơ du lịch trước khi xóa khoản chi." });
     db.Expenses.Remove(e); Log(db, t, c, "Xóa khoản chi: " + e.Title); await db.SaveChangesAsync(); await tx.CommitAsync(); return Results.Ok();
 });
 api.MapPost("/trips/{id}/settlements", async (string id, SettlementInput input, AppDb db, HttpContext c) =>
@@ -348,7 +368,7 @@ static object View(Trip t, HttpContext c)
         inviteCode = t.OwnerId == Uid(c) ? t.InviteCode : null,
         travelers = t.Travelers,
         activities = t.Activities.OrderBy(x => x.Day).ThenBy(x => x.Time).Select(a => new { a.Id, a.Day, a.Time, a.Title, a.Location, a.Description, a.Reason, a.EstimatedCost, a.Category, a.Source,
-            a.EndTime, a.TravelMinutes, a.RestMinutes, a.Notes, a.BookingInfo, a.Status, a.Kind, a.FixedRole, a.Locked, a.SortOrder, a.Version,
+            a.EndTime, a.TravelMinutes, a.RestMinutes, a.Notes, a.BookingInfo, a.Status, a.Kind, a.FixedRole, a.Locked, a.SortOrder, a.Version, a.GooglePlaceId,
             a.OpeningTime, a.ClosingTime, a.HoursSource, a.HoursConfirmed, participantIds = JsonSerializer.Deserialize<string[]>(a.ParticipantIdsJson), feedback = a.Feedback.Select(f => new { f.Id, f.Author, f.Vote, f.Comment }) }),
         expenses = t.Expenses.OrderByDescending(x => x.CreatedAt),
         t.Settlements,

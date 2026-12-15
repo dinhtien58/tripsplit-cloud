@@ -1,0 +1,39 @@
+# Checkpoint TripSplit — 15/12/2026
+
+Tiếp tục source main `0c59558` và giữ toàn bộ thay đổi freeform import chưa commit từ phiên trước. Không tạo tài nguyên GCP hoặc gọi Maps/Gemini thật trong checkpoint này. Không có key nào cần gửi qua chat.
+
+| Chức năng | Trước | Hiện tại | Kiểm chứng / giới hạn |
+| --- | --- | --- | --- |
+| Smart Budget | DONE | DONE, giữ nguyên | Money/Budget/API/browser regression |
+| Smart Itinerary | DONE | DONE, giữ nguyên | Lock/copy/move/proposal regression; thêm liên kết Place ID riêng |
+| Google Maps | NOT STARTED | READY FOR CONFIGURATION cho Search/Details/Route/Matrix/UI | Mock provider, permission/no-key tests; chưa live; photos chưa làm |
+| Route Optimization | NOT STARTED | PARTIAL | Same-day pair-swap preview, feasibility/anchors/walk/budget; chưa apply pipeline/multi-day/hotel ngoài lịch |
+| AI Travel Agent | PARTIAL | PARTIAL | Giữ Gemini draft/read-only chat; chưa agent orchestration/tool workflow |
+| AI Receipt Scanner | NOT STARTED | PARTIAL | Import ảnh/PDF/Excel tự do có review/confirm; chưa receipt line-item/tax/discount/split |
+| Travel Wallet | NOT STARTED | PARTIAL | Metadata/upload/authorized image preview/download/search/link; PDF tải về, chưa GCS adapter |
+| Travel Checklist | NOT STARTED | DONE trong phạm vi cơ bản | Task/packing/privacy/assignment/deadline/priority/progress/6 templates; overdue tại UI, không push notification |
+| Trip Recap | PARTIAL (settlement CSV) | PARTIAL | Stats/chi phí/công nợ/notes/CSV/in PDF; chưa album/AI recap |
+| MQTT | NOT STARTED | NOT STARTED | Docker CLI có nhưng Docker Engine chưa chạy; chưa có broker/relay/outbox |
+| PWA | NOT STARTED | PARTIAL | Manifest/icons/install/update/public-only SW/offline tested; chưa lưu lịch cá nhân offline hoặc cài trên máy thật/HTTPS |
+| Google Cloud | PARTIAL readiness | PARTIAL readiness, live BLOCKED | Local runner/env sample/Secret Manager loader/manual artifact deployment/backup file; cần project/login/billing/chi phí/domain cho live |
+
+## Kiểm chứng tại checkpoint
+
+Baseline trước sửa: build không warning/error; 3.008 money, 20 migration, 17 budget, 36 itinerary, 19 AI, 35 import assertions; 207 API checks. Browser thiếu Chromium matching nên chuyển `PLAYWRIGHT_CHANNEL=msedge`, phát hiện lỗi accessible label của import rồi sửa (không xóa test).
+
+Sau toolkit + Maps: build 0 warning/error; 3.008 money, 22 migration, 17 budget, 36 itinerary, 19 AI, 35 import, 14 Maps mock/feasibility assertions. API run trước hardening cuối: 241 checks, thêm travel privacy/upload/stale/templates/CSV scenarios. Browser: 10/10 desktop/mobile, bao gồm offline không cache API/booking, Maps thiếu khóa, checklist/wallet/recap. Cập nhật kết quả gate cuối ở VALIDATION nếu thay đổi.
+
+Không tính mock provider là bằng chứng Google thật. Chưa load test, malware scan, GCS/live Cloud/HTTPS validation. Backup mới cần Linux smoke CI; kết quả CI/commit/PR ghi khi hoàn tất Git gate. Không đánh dấu toàn bộ 10 chức năng DONE.
+
+## Chỗ nhập khóa và cách chạy
+
+Copy `.env.example` thành `.env.local` tại root TripSplit nếu file chưa tồn tại. Điền `Ai__ApiKey`, `Ai__Model`, `GoogleMaps__BrowserApiKey`, `GoogleMaps__ServerApiKey`; để trống vẫn chạy cơ bản. Dùng `powershell -ExecutionPolicy Bypass -File deploy/run-local.ps1`, mở http://127.0.0.1:5078. Script không in secret. [Maps setup](GOOGLE_MAPS_SETUP.md), [Gemini setup](GEMINI_SETUP.md), [GCP từng bước](DEPLOYMENT.md).
+
+## Tiếp tục từ đây
+
+1. Hoàn thành MQTT: authenticated Mosquitto/ACL, durable post-commit outbox, browser relay, dedupe/order/reconnect/poll fallback; test broker thật local hoặc CI.
+2. Receipt schema/line items/manual entry/tax/discount/split/duplicate/confirmed Expense dùng Money hiện tại.
+3. AI agent structured proposal/tool scopes, route apply có stale checks, full Wallet/GCS và recap album/AI theo roadmap.
+4. Sau credentials và chi phí được chấp thuận, test Google provider/GCP/HTTPS thật; không coi thiếu credential là blocker viết code.
+
+Người dùng yêu cầu tạm dừng khi ngữ cảnh còn khoảng 10%, chỉ tiếp tục sau tin nhắn tiếp theo. Nếu cần checkpoint thêm, cập nhật file này với branch/commit/test/blocker thực tế.

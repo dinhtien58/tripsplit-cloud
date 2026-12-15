@@ -42,15 +42,22 @@ public static class MigrationChecks
                 Check(Money.Balances(t).Single(x => x.Id == "a").Net == 40000 && Money.Balances(t).Sum(x => x.Net) == 0, "Legacy ledger and settlement exact");
                 Check(t.Expenses[0].Category == "other" && t.Expenses[0].Day == 1 && t.Expenses[0].Scope == "shared", "Legacy expense metadata defaults");
                 Check(t.Activities[0].Category == "activities", "Legacy activity default category");
-                Check((await db.Database.GetAppliedMigrationsAsync()).Count() == 3, "Baseline, budget and itinerary migrations recorded");
+                Check((await db.Database.GetAppliedMigrationsAsync()).Count() == 6, "Baseline, budget, itinerary and import migrations recorded");
                 Check(t.Activities[0].Status == "planned" && t.Activities[0].Kind == "activity" && t.Activities[0].Version == 1 && !t.Activities[0].Locked, "Legacy itinerary defaults preserve behavior");
                 Check(!db.Database.HasPendingModelChanges(), "Snapshot matches model");
+                Check(t.Activities[0].GooglePlaceId == "", "Legacy activities have no invented Place ID");
+                db.Checklist.Add(new() { Id="legacy-task", TripId="trip", CreatedBy="owner", Title="Keep private task", Visibility="personal" });
+                db.Wallet.Add(new() { Id="legacy-doc", TripId="trip", CreatedBy="owner", Title="Keep booking", BookingCode="DEMO" });
+                await db.SaveChangesAsync();
                 Check(Directory.GetFiles(Path.Combine(folder, "migration-backups"), "*.db").Length == 1, "Backup before adoption");
                 await SchemaUpgrader.Initialize(db, folder);
                 Check(Directory.GetFiles(Path.Combine(folder, "migration-backups"), "*.db").Length == 1, "Upgrade is idempotent");
             }
             await using (var reopened = new AppDb(options))
-            { await SchemaUpgrader.Initialize(reopened, folder); Check(await reopened.Expenses.CountAsync() == 1, "Data survives a new DbContext/restart"); }
+            {
+                await SchemaUpgrader.Initialize(reopened, folder); Check(await reopened.Expenses.CountAsync() == 1, "Data survives a new DbContext/restart");
+                Check((await reopened.Checklist.SingleAsync()).Visibility == "personal" && (await reopened.Wallet.SingleAsync()).BookingCode == "DEMO", "Travel metadata survives restart after legacy upgrade");
+            }
             var backup = Directory.GetFiles(Path.Combine(folder, "migration-backups"), "*.db").Single();
             using (var snapshot = new SqliteConnection($"Data Source={backup}"))
             { snapshot.Open(); using var c = snapshot.CreateCommand(); c.CommandText = "SELECT Amount FROM Expenses WHERE Id='expense';"; Check(Convert.ToInt64(c.ExecuteScalar()) == 100001, "Backup contains original expense"); c.CommandText = "PRAGMA integrity_check;"; Check((string)c.ExecuteScalar()! == "ok", "Backup integrity"); }
@@ -73,7 +80,7 @@ public static class MigrationChecks
                 Check(upgraded.BudgetVersion == 7 && upgraded.BudgetAllocations.Single().Amount == 600000, "Existing budget revision and cap preserved");
                 Check(upgraded.CostPlans.Single().Version == 3 && upgraded.CostPlans.Single().RequestId == "keep-request", "Existing commitment/retry key preserved");
                 Check(Directory.GetFiles(Path.Combine(budgetFolder,"migration-backups"),"*.db").Length == 1, "Backup before budget-to-itinerary upgrade");
-                Check((await v2.Database.GetAppliedMigrationsAsync()).Count() == 3, "Budget-to-itinerary migration recorded");
+                Check((await v2.Database.GetAppliedMigrationsAsync()).Count() == 6, "Budget-to-import migration recorded");
             }
             var badFile = Path.Combine(folder, "unknown.db");
             using (var bad = new SqliteConnection($"Data Source={badFile}"))

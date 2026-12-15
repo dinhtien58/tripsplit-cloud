@@ -1,5 +1,9 @@
 # TripSplit implementation roadmap
 
+## Travel toolkit checkpoint supersedes the status table below
+
+See [CHECKPOINT_TRAVEL_TOOLKIT](CHECKPOINT_TRAVEL_TOOLKIT.md). Checklist basic scope implemented/tested; Wallet, Recap and PWA implemented with explicit remaining scope. Maps Search/Details/Routes/Matrix/UI ready for configuration; optimizer preview partial. Freeform import from the prior session retained and tested. MQTT, receipt line-item workflow and full agent are the next modules. No live Cloud/Maps evidence. Earlier tables below are historical.
+
 Status vocabulary: DONE = implemented and verified against the stated criteria; PARTIAL = some functionality exists; READY FOR CONFIGURATION = implemented provider path awaiting credentials/live validation; BLOCKED = required access/approval unavailable; NOT STARTED = no implementation yet.
 
 ## Current checkpoint

@@ -1,5 +1,8 @@
 using TripSplit;
 
+if (args.Length == 4 && args[0] == "--seed-import")
+{ await ImportFixture.Seed(args[1], args[2], args[3]); return; }
+
 var count = 0;
 void Check(bool condition, string label) { if (!condition) throw new Exception(label); count++; }
 var random = new Random(2026);
@@ -32,3 +35,5 @@ await MigrationChecks.Run();
 BudgetChecks.Run();
 ItineraryChecks.Run();
 await AiChecks.Run();
+await ImportChecks.Run();
+await MapsChecks.Run();

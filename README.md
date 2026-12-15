@@ -11,6 +11,7 @@
 - Google Cloud Compute Engine: **chưa xác nhận triển khai**. Cần Project ID, billing và quyền triển khai; không coi localhost hoặc GitHub là website cloud hoàn thiện.
 - Gemini: tích hợp backend đã có; cần cấu hình API key và model còn được tài khoản hỗ trợ. Không có key thì giao diện ghi rõ chế độ theo quy tắc / tra cứu DB, không giả làm AI.
 - MQTT: chưa triển khai; xem [đối chiếu yêu cầu](docs/REQUIREMENTS.md).
+- Nhánh triển khai tiếp: checklist, ví hồ sơ riêng tư, recap/CSV/in PDF và PWA đã có kiểm thử local; Maps có provider/UI và test không dùng khóa. Xem [checkpoint mới](docs/CHECKPOINT_TRAVEL_TOOLKIT.md).
 
 ## Chức năng
 
@@ -36,6 +37,8 @@ dotnet run --project src/TripSplit.Web/TripSplit.Web.csproj --urls http://127.0.
 ```
 
 Mở `http://127.0.0.1:5078`, tạo tài khoản rồi bấm **Tạo chuyến đi mẫu**. Dữ liệu mẫu được tạo riêng trong tài khoản, không có mật khẩu mặc định hoặc nhóm công khai dùng chung.
+
+Trên máy Windows hiện tại có thể dùng `powershell -ExecutionPolicy Bypass -File deploy/run-local.ps1` (tự tìm SDK trong PATH hoặc `.tools` cạnh repository). Nhập khóa sau: copy `.env.example` → `.env.local`, mở file này bằng trình soạn thảo riêng rồi chạy lại script. Tên biến chính thức: `Ai__ApiKey`, `Ai__Model`, `GoogleMaps__BrowserApiKey`, `GoogleMaps__ServerApiKey`. Không cần gửi khóa qua chat. [Hướng dẫn Maps](docs/GOOGLE_MAPS_SETUP.md) · [Hướng dẫn Google Cloud từng bước](docs/DEPLOYMENT.md).
 
 Mặc định DB và khóa bảo vệ phiên nằm trong `src/TripSplit.Web/data/`. Có thể đặt biến môi trường `DataDirectory` đến thư mục khác. Thư mục dữ liệu không được commit.
 
@@ -85,7 +88,7 @@ flowchart LR
 
 ## Giới hạn
 
-Bản demo một VM, chưa có HA/autoscaling, khôi phục khi mất toàn bộ VM, đặt vé, thanh toán ngân hàng, upload hóa đơn hoặc tối ưu bằng bản đồ. Đề xuất được thêm vào lịch hiện có, không tự thay thế một phần lịch. Lịch sử hội thoại chỉ tồn tại trong phiên giao diện; dữ liệu nghiệp vụ nằm trong DB.
+Bản demo một VM, chưa có HA/autoscaling, khôi phục tự động khi mất VM, đặt vé hoặc thanh toán ngân hàng. Nhập nguồn ảnh/PDF/Excel bằng AI có preview/xác nhận nhưng chưa phải scanner hóa đơn chia theo từng món. Maps tối ưu hiện chỉ so sánh, chưa tự áp dụng phương án hoặc có minh chứng gọi thật. Lịch sử hội thoại chỉ tồn tại trong phiên giao diện; dữ liệu nghiệp vụ nằm trong DB. [Quyền riêng tư ví, checklist, recap và offline](docs/TRAVEL_TOOLKIT.md).
 
 Schema được quản lý bằng EF migrations. DB v1 tạo bằng `EnsureCreated` chỉ được nhận diện sau khi kiểm tra cấu trúc; hệ thống sao lưu online trước khi ghi lịch sử baseline và nâng cấp. DB không khớp bị từ chối, không thay thế dữ liệu. Xem [quy trình migration](docs/DATABASE.md). Sao lưu cùng VM vẫn cần đưa ra nơi độc lập để chống mất VM.
 

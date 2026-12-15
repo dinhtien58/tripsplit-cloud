@@ -188,9 +188,14 @@ function shell() {
       ["overview", "Tổng quan"],
       ["people", "Người đi"],
       ["plan", "Lịch trình"],
+      ["map", "Bản đồ"],
+      ["import", "Nhập bằng AI"],
       ["money", "Chi tiêu & chia tiền"],
       ["budget", "Ngân sách"],
       ["assistant", "Trợ lý"],
+      ["checklist", "Checklist"],
+      ["wallet", "Ví hồ sơ"],
+      ["recap", "Tổng kết"],
     ];
   app.innerHTML = `<nav class="breadcrumbs"><a href="#">Chuyến đi</a><span>/</span><span>${esc(t.destination)}</span></nav><div class="trip-header"><div><p class="eyebrow">HÀNH TRÌNH CỦA CHÚNG MÌNH</p><h1>${esc(t.name)}</h1><div class="trip-meta"><span>⌖ ${esc(t.destination)}</span><span>${date(t.startDate)} · ${t.days} ngày</span><span>${t.travelers.length} người đi</span></div></div><div class="actions">${t.isOwner ? button("Mời bạn đồng hành", "invite", "secondary") : '<span class="tag">THÀNH VIÊN CỘNG TÁC</span>'}<span class="status">Lưu trong database</span></div></div><nav class="tabs" aria-label="Nội dung chuyến đi">${tabs.map(([k, v]) => `<a class="tab ${S.tab === k ? "active" : ""}" href="#trip/${t.id}/${k}">${v}</a>`).join("")}</nav><section id="trip-content"></section>`;
   const nav = $('.tabs'), active = $('.tab.active');
@@ -200,9 +205,14 @@ function shell() {
       overview,
       people,
       plan,
+      import: () => ImportUI.render(),
       money: expenses,
       budget: () => BudgetUI.render(),
       assistant,
+      checklist: () => TravelUI.render('checklist'),
+      wallet: () => TravelUI.render('wallet'),
+      recap: () => TravelUI.render('recap'),
+      map: () => MapsUI.render(),
     })[S.tab] || overview
   )();
 }
@@ -613,6 +623,10 @@ document.addEventListener("click", async (ev) => {
         await api("/auth/logout", "POST", {});
         S.trip = null;
         S.chat = {};
+        S.draft = null;
+        ImportUI.draft = null; ImportUI.files = []; ImportUI.thumbs?.clear();
+        TravelUI.items = []; TravelUI.docs = [];
+        MapsUI.clear(); MapsUI.map = null; MapsUI.config = null;
         await session();
         location.hash = "";
         await route();
@@ -770,7 +784,7 @@ setInterval(async () => {
   if (
     !S.trip ||
     modal.open ||
-    S.tab === "assistant" ||
+    S.tab === "assistant" || S.tab === "import" ||
     ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)
   )
     return;
@@ -790,7 +804,7 @@ async function initialize() {
     await route();
   } catch {
     app.innerHTML =
-      '<div class="empty"><h2>Chưa kết nối được máy chủ</h2><p>Hãy tải lại trang hoặc kiểm tra trạng thái dịch vụ.</p></div>';
+      '<div class="empty"><h2>Chưa kết nối được máy chủ</h2><p>Dữ liệu chuyến đi riêng tư cần kết nối mạng. Hãy tải lại trang khi có mạng.</p><a class="btn" href="/">Thử kết nối lại</a></div>';
   }
 }
 if (document.readyState === "complete") initialize();
