@@ -1,57 +1,94 @@
 "use strict";
-const MapsUI = {
-  config:null, map:null, overlays:[],
-  async render() {
-    const root=$('#trip-content'),id=S.trip.id;this.map=null;this.overlays=[];
-    root.innerHTML='<p role="status" class="loading">Đang kiểm tra cấu hình bản đồ…</p>';
-    try{
-      const cfg=await api(`/trips/${id}/maps/config`);if(S.trip?.id!==id || S.tab!=='map' || !root.isConnected)return;this.config=cfg;
-      const ready=cfg.serverConfigured&&cfg.browserConfigured;
-      root.innerHTML=`<div class="section-head"><div><h2>Bản đồ hành trình</h2><p class="muted">Tìm địa điểm thực tế và xem tuyến đường theo ngày.</p></div></div><p class="notice">${esc(cfg.notice)}</p>${!ready?`<div class="notice warning spacer">Chưa cấu hình ${!cfg.browserConfigured?'Browser Key (Maps JavaScript API)':''}${!cfg.browserConfigured&&!cfg.serverConfigured?' và ':''}${!cfg.serverConfigured?'Server Key (Places API New / Routes API)':''}. Nhập trong cấu hình máy chủ; xem docs/GOOGLE_MAPS_SETUP.md.</div>`:''}<div class="actions spacer">${button('Mở bản đồ Google','maps-load','secondary',ready?'':'disabled')}${TravelUI.select('Ngày bản đồ','mapDay',Object.fromEntries(Array.from({length:S.trip.days},(_,i)=>[i+1,'Ngày '+(i+1)])),'1')}${TravelUI.select('Di chuyển','mapMode',{DRIVE:'Ô tô',WALK:'Đi bộ',BICYCLE:'Xe đạp'},'DRIVE')}${button('Xem tuyến đường','maps-route','secondary',ready?'':'disabled')}${button('So sánh tối ưu','maps-optimize','secondary',ready?'':'disabled')}</div><p class="hint">Mỗi lần xem tuyến gọi Places/Routes; so sánh tối ưu gọi ma trận tối đa 100 phần tử. Giờ mở cửa và giá có thể chưa được Google cung cấp. Không lưu kết quả Google vào bộ nhớ offline.</p><div id="google-map" class="map-canvas spacer" aria-label="Bản đồ Google"><p class="empty">Bấm Mở bản đồ Google để tải. Địa điểm và tọa độ không được tự suy đoán.</p></div><form id="map-search" class="card spacer">${field('Tìm địa điểm, khách sạn, quán ăn…','query','','search','required maxlength="200"')}${TravelUI.select('Gắn địa điểm vào hoạt động','activityId',{'':'Chỉ tìm kiếm',...Object.fromEntries(S.trip.activities.map(a=>[a.id,`Ngày ${a.day} · ${a.title}${a.googlePlaceId?' ✓':''}`]))})}<button class="btn spacer" type="submit" ${ready?'':'disabled'}>Tìm trên Google Maps</button><div class="form-error" role="alert"></div></form><div id="map-result" aria-live="polite"></div>`;
-      $('#map-search').onsubmit=ev=>this.search(ev);
-    }catch(e){if(root.isConnected)root.innerHTML=`<p role="alert" class="notice danger">${esc(e.message)}</p>`;}
+
+// Build links locally. No SDK, geocoding or route request is sent from TripSplit.
+const MapsLinks = {
+  url(action, parameters) {
+    const url = new URL(`https://www.google.com/maps/${action}/`);
+    url.searchParams.set('api', '1');
+    for (const [key, value] of Object.entries(parameters)) if (value) url.searchParams.set(key, value);
+    if (url.href.length > 2048) throw Error('Địa chỉ quá dài để mở Google Maps. Hãy rút gọn địa điểm trong lịch trình.');
+    return url.href;
   },
-  async load() {
-    if(this.map)return;
-    if(!this.config?.browserConfigured)throw Error('Chưa cấu hình Browser API Key.');
-    if(!window.google?.maps?.importLibrary){
-      if(!this.loading)this.loading=new Promise((resolve,reject)=>{
-        const script=document.createElement('script');script.src=`https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(this.config.browserApiKey)}&v=weekly&libraries=geometry&loading=async&callback=tripSplitMapsLoaded`;
-        window.tripSplitMapsLoaded=resolve;script.onerror=()=>{this.loading=null;reject(Error('Chưa tải được Google Maps. Kiểm tra kết nối và Browser Key.'));};document.head.append(script);
-      });
-      await this.loading;
-    }
-    const {Map}=await google.maps.importLibrary('maps');
-    const box=$('#google-map');if(!box)throw Error('Hãy mở lại màn hình bản đồ.');
-    box.replaceChildren();this.map=new Map(box,{center:{lat:16,lng:106},zoom:5,mapTypeControl:false,streetViewControl:false});
+  point(activity) {
+    const placeId = /^[A-Za-z0-9_-]{1,255}$/.test(activity.googlePlaceId || '') ? activity.googlePlaceId : '';
+    const query = (activity.location || '').trim() || (placeId ? activity.title.trim() : '');
+    return query ? { query, placeId } : null;
   },
-  clear(){for(const o of this.overlays)o.setMap(null);this.overlays=[];},
-  safeUrl(url){try{const u=new URL(url);return u.protocol==='https:'?esc(u.href):'https://maps.google.com/';}catch{return 'https://maps.google.com/';}},
-  place(p){return `<h3>${esc(p.name)}</h3><p>${esc(p.address)}</p><p class="small">${p.rating!=null?'Đánh giá: '+p.rating:'Chưa có đánh giá'}${p.priceLevel?' · '+esc(p.priceLevel):''}</p>${p.hours?.length?`<p class="small">${p.hours.map(esc).join('<br>')}</p>`:'<p class="hint">Google chưa cung cấp giờ mở cửa.</p>'}<a class="text-btn" href="${this.safeUrl(p.mapsUrl)}" target="_blank" rel="noopener">Mở trong Google Maps ↗</a>${(p.attributions||[]).map(a=>`<p class="small"><a href="${this.safeUrl(a.providerUri)}" target="_blank" rel="noopener">${esc(a.provider||'Nguồn dữ liệu')}</a></p>`).join('')}`;},
-  async search(ev){
-    ev.preventDefault();const f=ev.currentTarget,b=$('[type=submit]',f);b.disabled=true;
-    const id=S.trip.id,activityId=f.elements.activityId.value;
-    try{
-      await this.load();const places=await api(`/trips/${id}/maps/search`,'POST',{query:f.elements.query.value});
-      if(S.trip?.id!==id || S.tab!=='map')return;
-      this.clear();const bounds=new google.maps.LatLngBounds();
-      for(const [i,p] of places.entries()){const position={lat:p.lat,lng:p.lng};bounds.extend(position);this.overlays.push(new google.maps.Marker({map:this.map,position,label:String(i+1),title:p.name}));}
-      if(places.length)this.map.fitBounds(bounds);
-      $('#map-result').innerHTML=`<div class="cards spacer">${places.map((p,i)=>`<article class="card">${this.place(p)}${activityId?button('Liên kết Place ID','maps-link','secondary spacer',`data-index="${i}"`):''}</article>`).join('')||'<p class="empty">Không tìm thấy địa điểm phù hợp.</p>'}</div>`;
-      $('#map-result').onclick=async ev=>{const button=ev.target.closest('[data-action=maps-link]');if(!button)return;try{const a=S.trip.activities.find(x=>x.id===activityId);await api(`/trips/${id}/activities/${activityId}/place`,'PUT',{placeId:places[Number(button.dataset.index)].id,version:a.version});await refresh();toast('Đã liên kết Place ID. Tên và địa chỉ Google không được sao chép vào dữ liệu lịch.');}catch(e){toast(e.message);}};
-    }catch(e){toast(e.message);}finally{if(b.isConnected)b.disabled=false;}
+  search(query, placeId = '') {
+    if (!query.trim()) throw Error('Nhập địa điểm muốn tìm.');
+    return this.url('search', { query: query.trim(), query_place_id: placeId });
   },
-  async day(optimize=false){
-    await this.load();const id=S.trip.id,day=Number($('[name=mapDay]').value),mode=$('[name=mapMode]').value;
-    const root=$('#map-result');root.innerHTML='<p role="status">Đang gọi Google Maps…</p>';
-    const data=await api(`/trips/${id}/maps/${optimize?'optimize':'day'}`,'POST',{day,mode});
-    if(S.trip?.id!==id || S.tab!=='map' || !root.isConnected)return;
-    if(optimize){root.innerHTML=`<div class="card spacer"><h3>So sánh phương án — chưa lưu</h3><p>Quãng đường: ${(data.before.distanceMeters/1000).toFixed(1)} → ${(data.after.distanceMeters/1000).toFixed(1)} km</p><p>Di chuyển: ${Math.ceil(data.before.durationSeconds/60)} → ${Math.ceil(data.after.durationSeconds/60)} phút</p><p>Dự kiến: ${money(data.plannedCost)}</p>${data.changes.map(c=>`<p>${esc(c.time)}–${esc(c.endTime)} · ${esc(c.title)} ${c.changed?'(thay đổi)':''}</p>`).join('')}<p class="hint">${esc(data.notice)}</p></div>`;return;}
-    this.clear();const bounds=new google.maps.LatLngBounds(),color=['#0c655b','#b75f20','#4b5abe'][day%3];
-    data.points.forEach((point,i)=>{const position={lat:point.place.lat,lng:point.place.lng};bounds.extend(position);const marker=new google.maps.Marker({map:this.map,position,label:String(i+1),title:point.title});marker.addListener('click',()=>{const row=$(`#map-point-${i}`);row?.scrollIntoView({behavior:'smooth',block:'center'});});this.overlays.push(marker);});
-    if(data.points.length)this.map.fitBounds(bounds);
-    if(data.route)this.overlays.push(new google.maps.Polyline({map:this.map,path:google.maps.geometry.encoding.decodePath(data.route.polyline),strokeColor:color,strokeWeight:5}));
-    root.innerHTML=`${data.route?`<p class="notice spacer">Google Maps: ${(data.route.distanceMeters/1000).toFixed(1)} km · ${Math.ceil(data.route.durationSeconds/60)} phút di chuyển (không gồm nghỉ / tham quan).</p>`:''}<div class="cards spacer">${data.points.map((p,i)=>`<article class="card" id="map-point-${i}"><p class="tag">${i+1} · ${esc(p.time)} · ${esc(p.title)}</p>${this.place(p.place)}</article>`).join('')}</div>`;
+  directions(activities, mode) {
+    if (activities.length < 2 || activities.length > 5) throw Error('Một tuyến gồm 2–5 điểm. Với ngày dài hơn, hãy mở từng chặng.');
+    const points = activities.map(a => this.point(a));
+    if (points.some(p => !p)) throw Error('Bổ sung địa điểm cho các hoạt động trước khi mở tuyến đường.');
+    const travelmode = { DRIVE: 'driving', WALK: 'walking', BICYCLE: 'bicycling' }[mode];
+    if (!travelmode) throw Error('Chế độ di chuyển không hợp lệ.');
+    // A pipe separates waypoints in Maps URLs, so don't let an address introduce an extra stop.
+    const address = p => p.query.replaceAll('|', ' ');
+    const middle = points.slice(1, -1);
+    return this.url('dir', {
+      origin: address(points[0]), origin_place_id: points[0].placeId,
+      destination: address(points.at(-1)), destination_place_id: points.at(-1).placeId,
+      travelmode, waypoints: middle.map(address).join('|'),
+      waypoint_place_ids: middle.length && middle.every(p => p.placeId) ? middle.map(p => p.placeId).join('|') : ''
+    });
+  },
+  day(trip, day) {
+    return trip.activities.filter(a => a.day === day && !['cancelled', 'deferred'].includes(a.status))
+      .sort((a, b) => a.time.localeCompare(b.time) || (a.sortOrder || 0) - (b.sortOrder || 0));
   }
 };
-document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-action]');if(!b)return;try{switch(b.dataset.action){case 'maps-load':await MapsUI.load();break;case 'maps-route':case 'maps-optimize':b.disabled=true;try{await MapsUI.day(b.dataset.action==='maps-optimize');}finally{if(b.isConnected)b.disabled=false;}break;}}catch(e){toast(e.message);}});
+
+const MapsUI = {
+  link(label, url, cls = 'secondary') {
+    return `<a class="btn ${cls}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
+  },
+  render() {
+    const trip = S.trip;
+    $('#trip-content').innerHTML = `<div class="section-head"><div><h2>Bản đồ hành trình</h2><p class="muted">Mở địa điểm và chỉ đường bên Google Maps.</p></div></div>
+      <p class="notice">Không cần API key hoặc bật thanh toán Maps. Chỉ gửi địa điểm sang Google Maps khi bạn mở liên kết.</p>
+      <form id="map-search" class="card spacer">
+        ${field('Tìm địa điểm, khách sạn, quán ăn…', 'query', trip.destination, 'search', 'required maxlength="200"')}
+        <button class="btn spacer" type="submit">Tìm trên Google Maps ↗</button>
+      </form>
+      <div class="actions spacer">${TravelUI.select('Ngày bản đồ', 'mapDay', Object.fromEntries(Array.from({length:trip.days}, (_, i) => [i + 1, 'Ngày ' + (i + 1)])), '1')}${TravelUI.select('Di chuyển', 'mapMode', {DRIVE:'Ô tô', WALK:'Đi bộ', BICYCLE:'Xe đạp'}, 'DRIVE')}</div>
+      <p class="hint">Tuyến giữ thứ tự giờ trong lịch. Xem khoảng cách, thời gian và kiểm tra đúng địa điểm trên Google Maps; kết quả không tự cập nhật vào lịch.</p>
+      <div id="map-day-details" aria-live="polite"></div>`;
+    $('#map-search').onsubmit = event => {
+      event.preventDefault();
+      const query = event.currentTarget.elements.query;
+      try { window.open(MapsLinks.search(query.value), '_blank', 'noopener,noreferrer'); }
+      catch (error) { query.setCustomValidity(error.message); query.reportValidity(); }
+    };
+    $('#map-search [name=query]').oninput = event => event.target.setCustomValidity('');
+    $('[name=mapDay]').onchange = () => this.renderDay();
+    $('[name=mapMode]').onchange = () => this.renderDay();
+    this.renderDay();
+  },
+  renderDay() {
+    const day = Number($('[name=mapDay]').value), mode = $('[name=mapMode]').value;
+    const activities = MapsLinks.day(S.trip, day);
+    const route = (points, label) => {
+      try { return this.link(label, MapsLinks.directions(points, mode)); }
+      catch (error) { return `<p class="hint">${esc(error.message)}</p>`; }
+    };
+    $('#map-day-details').innerHTML = activities.length ? `
+      <section class="card spacer"><h3>Ngày ${day} · ${activities.length} hoạt động</h3>
+        ${activities.length >= 2 && activities.length <= 5 ? route(activities, 'Chỉ đường cả ngày') : ''}
+        ${activities.length > 5 ? '<p class="hint">Ngày có hơn 5 điểm. Mở từng chặng bên dưới để giữ đủ các điểm trên điện thoại.</p>' : ''}
+        <p class="hint">Google Maps có thể không hỗ trợ điểm dừng trung gian trên một số thiết bị. Các liên kết từng chặng luôn có bên dưới.</p>
+      </section>
+      <div class="cards spacer">${activities.map((activity, index) => {
+        const point = MapsLinks.point(activity);
+        let placeLink = '<p class="notice warning">Chưa có địa điểm. Bấm Sửa hoạt động để bổ sung.</p>';
+        if (point) {
+          try { placeLink = this.link('Xem địa điểm', MapsLinks.search(point.query, point.placeId), 'secondary small'); }
+          catch (error) { placeLink = `<p class="notice warning">${esc(error.message)}</p>`; }
+        }
+        return `<article class="card" data-map-activity="${esc(activity.id)}"><p class="tag">${index + 1} · ${esc(activity.time)}</p><h3>${esc(activity.title)}</h3><p>${esc(activity.location || 'Chưa có địa điểm')}</p>
+          <div class="actions">${placeLink}${button('Sửa hoạt động', 'activity', 'secondary small', `data-id="${esc(activity.id)}"`)}</div>
+          ${index < activities.length - 1 ? `<div class="spacer"><p class="small">Tiếp theo: ${esc(activities[index + 1].title)}</p>${route([activity, activities[index + 1]], 'Chỉ đường chặng ' + (index + 1))}</div>` : ''}</article>`;
+      }).join('')}</div>` : '<div class="empty spacer"><h3>Ngày này chưa có hoạt động</h3><p>Thêm địa điểm trong lịch trình để mở chỉ đường.</p></div>';
+  }
+};

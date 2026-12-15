@@ -9,7 +9,7 @@ public static class MapsChecks
     {
         var n=0;void Check(bool ok,string label){if(!ok)throw new Exception(label);n++;}
         var handler=new ProviderFixture();
-        var cfg=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{["GoogleMaps:ServerApiKey"]="maps-test-only-not-a-real-key"}).Build();
+        var cfg=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{["GoogleMaps:ServerApiKey"]="maps-test-only-not-a-real-key",["GoogleMaps:EnablePaidApi"]="true"}).Build();
         var provider=new GoogleMapsProvider(new Factory(handler),cfg);
         Check(provider.Configured,"Server configured independently from browser key");
         var places=await provider.Search("Đà Lạt",default);
@@ -25,6 +25,10 @@ public static class MapsChecks
         try{await provider.Search("demo",default);throw new Exception("Expected provider error");}catch(MapsException ex){Check(!ex.Message.Contains("private-provider"),"Provider errors sanitized");}
         var missing=new GoogleMapsProvider(new Factory(handler),new ConfigurationBuilder().Build());
         var calls=handler.Urls.Count;try{await missing.Search("demo",default);throw new Exception("Expected configuration error");}catch(MapsException e){Check(e.Status==503 && calls==handler.Urls.Count,"No-key mode makes no requests");}
+        var legacyKey=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{["GoogleMaps:ServerApiKey"]="maps-test-only-not-a-real-key"}).Build();
+        var disabled=new GoogleMapsProvider(new Factory(handler),legacyKey);
+        Check(!disabled.Configured,"A leftover key cannot enable paid Maps calls");
+        try{await disabled.Search("demo",default);throw new Exception("Paid Maps called without opt-in");}catch(MapsException e){Check(e.Status==503 && calls==handler.Urls.Count,"Paid calls blocked before HTTP even with a key");}
         try{GoogleMapsProvider.PlaceId("../../secrets?key=x");throw new Exception("Unsafe ID accepted");}catch(ArgumentException){n++;}
         try{await provider.Matrix(Enumerable.Repeat("a",11).ToArray(),"DRIVE",default);throw new Exception("Unbounded matrix");}catch(ArgumentException){n++;}
         var t=new Trip{Days=1,Budget=1000,Travelers=[new(){Id="p",WalkMinutes=15}]};

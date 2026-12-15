@@ -9,11 +9,11 @@ public static class MapsEndpoints
 {
     public static void MapMaps(this RouteGroupBuilder api)
     {
-        api.MapGet("/trips/{id}/maps/config", async (string id, AppDb db, HttpContext c, IMapsProvider maps, IConfiguration cfg) =>
+        api.MapGet("/trips/{id}/maps/config", async (string id, AppDb db, HttpContext c, IMapsProvider maps) =>
         {
             if (!await TripQueries.Visible(db, TripQueries.UserId(c)).AnyAsync(t => t.Id == id)) return Results.NotFound();
-            return Results.Ok(new { serverConfigured = maps.Configured, browserConfigured = !string.IsNullOrWhiteSpace(cfg["GoogleMaps:BrowserApiKey"]), browserApiKey = cfg["GoogleMaps:BrowserApiKey"] ?? "",
-                notice = "Chỉ gọi Google Maps khi bạn yêu cầu. Có thể phát sinh phí theo tài khoản Google. Không có khóa thì không tạo dữ liệu bản đồ giả." });
+            return Results.Ok(new { mode = "urls", serverConfigured = maps.Configured, browserConfigured = false, browserApiKey = "",
+                notice = "Mở địa điểm và chỉ đường bằng Google Maps URLs, không cần API key. Kết quả được xem bên Google Maps và không tự cập nhật vào lịch." });
         });
         api.MapPost("/trips/{id}/maps/search", async (string id, MapsSearchInput input, AppDb db, HttpContext c, IMapsProvider maps) =>
         {
@@ -33,7 +33,7 @@ public static class MapsEndpoints
         {
             var t = await TripQueries.Load(db, id, TripQueries.UserId(c)); if (t == null) return Results.NotFound();
             var activities = Day(t, input.Day); GoogleMapsProvider.Mode(input.Mode);
-            if (!maps.Configured) throw new MapsException("Chưa cấu hình Google Maps Server API Key.", 503);
+            if (!maps.Configured) throw new MapsException("API Maps đang tắt. Hãy dùng liên kết mở Google Maps trong tab Bản đồ.", 503);
             var points = new List<object>();
             foreach (var a in activities) points.Add(new {activityId = a.Id, a.Title, a.Time, a.Day, place = await maps.Details(a.GooglePlaceId, c.RequestAborted)});
             var route = activities.Length > 1 ? await maps.Route(activities.Select(a => a.GooglePlaceId).ToArray(), input.Mode, c.RequestAborted) : null;

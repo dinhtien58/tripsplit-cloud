@@ -26,8 +26,9 @@ function launch() {
       DataDirectory: data,
       ASPNETCORE_ENVIRONMENT: "Development",
       Ai__ApiKey: "",
-      GoogleMaps__ServerApiKey: "",
-      GoogleMaps__BrowserApiKey: "",
+      GoogleMaps__EnablePaidApi: "false",
+      GoogleMaps__ServerApiKey: "maps-fixture-not-a-real-key",
+      GoogleMaps__BrowserApiKey: "browser-fixture-not-a-real-key",
       Mqtt__Enabled: "false",
       Logging__LogLevel__Default: "Warning",
     },
@@ -291,7 +292,11 @@ try {
   const importedTrip=await importScenarios({owner:a,guest,stranger,data,base});
   const travelTrip=await travelScenarios({owner:a,guest,stranger,base});
   const mapsConfig=await a.request(p+'/maps/config');
+  assert.equal(mapsConfig.mode,'urls');assert.equal(mapsConfig.browserConfigured,false);
   assert.equal(mapsConfig.serverConfigured,false);assert.equal(mapsConfig.browserApiKey,'');assert.equal(mapsConfig.serverApiKey,undefined);
+  const headers=await fetch(base+'/health');
+  assert.match(headers.headers.get('Content-Security-Policy'),/script-src 'self';/);
+  assert.doesNotMatch(headers.headers.get('Content-Security-Policy'),/googleapis|unsafe-inline/);checks++;
   await stranger.request(p+'/maps/config','GET',undefined,404);
   await a.request(p+'/maps/search','POST',{query:'Đà Lạt'},503);
   // Restart with the same data directory; DB and encrypted login session must survive.

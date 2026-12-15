@@ -24,7 +24,7 @@ test('travel checklist, private wallet upload, recap, no-key Maps and public-onl
   await page.reload();await expect(page.getByRole('heading',{name:'Booking demo'})).toBeVisible();
   await page.getByRole('link',{name:'Tổng kết',exact:true}).click();await expect(page.getByRole('heading',{name:'Tổng kết chuyến đi'})).toBeVisible();
   await expect(page.getByRole('link',{name:'Xuất CSV'})).toHaveAttribute('href',`/api/trips/${t.id}/recap.csv`);
-  await page.getByRole('link',{name:'Bản đồ',exact:true}).click();await expect(page.getByText(/Chưa cấu hình Browser Key/)).toBeVisible();await expect(page.getByRole('button',{name:'Mở bản đồ Google'})).toBeDisabled();
+  await page.getByRole('link',{name:'Bản đồ',exact:true}).click();await expect(page.getByText(/Không cần API key hoặc bật thanh toán Maps/)).toBeVisible();await expect(page.getByRole('button',{name:'Tìm trên Google Maps ↗'})).toBeEnabled();
   await page.evaluate(()=>navigator.serviceWorker.ready);
   const cached=await page.evaluate(async()=>{const all=[];for(const key of await caches.keys()){const c=await caches.open(key);all.push(...(await c.keys()).map(r=>r.url));}return all;});
   expect(cached.some(x=>new URL(x).pathname.startsWith('/api'))).toBe(false);expect(cached.some(x=>x.includes('/icons/icon-192.png'))).toBe(true);

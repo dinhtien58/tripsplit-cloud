@@ -52,10 +52,10 @@ Tất cả endpoint dưới đây nằm trong `/api/trips/{id}`, yêu cầu cook
 | DELETE /wallet/{docId}?version=N | Creator/owner; xóa metadata rồi file, bảo toàn dữ liệu tài chính |
 | GET /recap | budget report, balances, transfers, completedActivities, visitedPlaces, journal; distanceMeters nullable |
 | GET /recap.csv | Báo cáo planned/actual theo ngày/người/danh mục; UTF-8 CSV chống formula injection |
-| GET /maps/config | browserConfigured, serverConfigured, browserApiKey (khóa công khai có restriction) |
+| GET /maps/config | mode=`urls`, browserConfigured=false, browserApiKey rỗng; không gửi key xuống UI |
 | POST /maps/search | `{ "query": "quán cà phê Đà Lạt" }`; tối đa 8 kết quả Places New |
 | PUT /activities/{aid}/place | `{ "placeId": "GOOGLE_PLACE_ID", "version": 1 }`; khóa cần mở trước, Place ID rỗng để bỏ liên kết |
 | POST /maps/day | `{ "day": 1, "mode": "DRIVE" }`; DRIVE/WALK/BICYCLE, 1–12 hoạt động đều cần Place ID |
 | POST /maps/optimize | Cùng payload, 2–10 điểm; previewOnly=true hoặc 422 nếu chưa có phương án khả thi |
 
-Maps giới hạn 20 yêu cầu/5 phút/tài khoản; thiếu cấu hình 503, quota 429, provider upstream lỗi 502, timeout 504. Chưa gọi Google thật trong kiểm thử tự động. Provider results không được persist.
+Tab Bản đồ dựng Maps URLs ngay trên máy, không gọi các endpoint provider phía trên. API Places/Routes cũ bị tắt mặc định, kể cả nếu còn key; chỉ bật lại khi chủ vận hành đặt rõ `GoogleMaps__EnablePaidApi=true` và có key/quyền/duyệt chi phí phù hợp. Chế độ URLs không cần bật tùy chọn này. API cũ giới hạn 20 yêu cầu/5 phút/tài khoản; bị tắt/thiếu cấu hình 503, quota 429, provider upstream lỗi 502, timeout 504. Chưa gọi API Google thật trong kiểm thử tự động. Provider results không được persist.

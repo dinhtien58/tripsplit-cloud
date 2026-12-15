@@ -11,7 +11,7 @@
 - Google Cloud Compute Engine: **chưa xác nhận triển khai**. Cần Project ID, billing và quyền triển khai; không coi localhost hoặc GitHub là website cloud hoàn thiện.
 - Gemini: tích hợp backend đã có; cần cấu hình API key và model còn được tài khoản hỗ trợ. Không có key thì giao diện ghi rõ chế độ theo quy tắc / tra cứu DB, không giả làm AI.
 - MQTT: đã có outbox + Mosquitto có authentication/ACL + SSE relay và fallback DB/polling, đã test broker thật local; [cách chạy và demo](docs/MQTT_SETUP.md). Chưa kiểm chứng broker trên GCP.
-- Nhánh triển khai tiếp: checklist, ví hồ sơ riêng tư, recap/CSV/in PDF và PWA đã có kiểm thử local; Maps có provider/UI và test không dùng khóa. Xem [checkpoint mới](docs/CHECKPOINT_TRAVEL_TOOLKIT.md).
+- Checklist, ví hồ sơ riêng tư, recap/CSV/in PDF và PWA đã có kiểm thử local. Bản đồ dùng Maps URLs: mở tìm kiếm/địa điểm/chỉ đường bên Google Maps, không cần key hay billing Maps. Xem [checkpoint mới](docs/CHECKPOINT_TRAVEL_TOOLKIT.md).
 
 ## Chức năng
 
@@ -38,7 +38,7 @@ dotnet run --project src/TripSplit.Web/TripSplit.Web.csproj --urls http://127.0.
 
 Mở `http://127.0.0.1:5078`, tạo tài khoản rồi bấm **Tạo chuyến đi mẫu**. Dữ liệu mẫu được tạo riêng trong tài khoản, không có mật khẩu mặc định hoặc nhóm công khai dùng chung.
 
-Trên máy Windows hiện tại có thể dùng `powershell -ExecutionPolicy Bypass -File deploy/run-local.ps1` (tự tìm SDK trong PATH hoặc `.tools` cạnh repository). Nhập khóa sau: copy `.env.example` → `.env.local`, mở file này bằng trình soạn thảo riêng rồi chạy lại script. Tên biến chính thức: `Ai__ApiKey`, `Ai__Model`, `GoogleMaps__BrowserApiKey`, `GoogleMaps__ServerApiKey`. Không cần gửi khóa qua chat. [Hướng dẫn Maps](docs/GOOGLE_MAPS_SETUP.md) · [Hướng dẫn Google Cloud từng bước](docs/DEPLOYMENT.md).
+Trên máy Windows hiện tại có thể dùng `powershell -ExecutionPolicy Bypass -File deploy/run-local.ps1` (tự tìm SDK trong PATH hoặc `.tools` cạnh repository). Bản đồ không cần khóa. Gemini tùy chọn: copy `.env.example` → `.env.local`, điền `Ai__ApiKey`, `Ai__Model` bằng trình soạn thảo riêng rồi chạy lại script. Để `GoogleMaps__EnablePaidApi=false`; key Maps cũ không tự kích hoạt API tính phí. Không cần gửi khóa qua chat. [Hướng dẫn Maps](docs/GOOGLE_MAPS_SETUP.md) · [Hướng dẫn Google Cloud từng bước](docs/DEPLOYMENT.md).
 
 Để demo MQTT local, bật Docker Desktop rồi thêm `-LocalMqtt` vào lệnh chạy local. Script tự tạo broker loopback và credentials thử nghiệm, không yêu cầu key Google. Mở hai tài khoản cùng trip để test đồng bộ.
 
@@ -90,7 +90,7 @@ flowchart LR
 
 ## Giới hạn
 
-Bản demo một VM, chưa có HA/autoscaling, khôi phục tự động khi mất VM, đặt vé hoặc thanh toán ngân hàng. Nhập nguồn ảnh/PDF/Excel bằng AI có preview/xác nhận nhưng chưa phải scanner hóa đơn chia theo từng món. Maps tối ưu hiện chỉ so sánh, chưa tự áp dụng phương án hoặc có minh chứng gọi thật. Lịch sử hội thoại chỉ tồn tại trong phiên giao diện; dữ liệu nghiệp vụ nằm trong DB. [Quyền riêng tư ví, checklist, recap và offline](docs/TRAVEL_TOOLKIT.md).
+Bản demo một VM, chưa có HA/autoscaling, khôi phục tự động khi mất VM, đặt vé hoặc thanh toán ngân hàng. Nhập nguồn ảnh/PDF/Excel bằng AI có preview/xác nhận nhưng chưa phải scanner hóa đơn chia theo từng món. Maps URLs không lấy khoảng cách/thời gian về app hoặc tự tối ưu đường đi; provider API cũ được giữ nhưng tắt mặc định, chưa có minh chứng gọi thật. Lịch sử hội thoại chỉ tồn tại trong phiên giao diện; dữ liệu nghiệp vụ nằm trong DB. [Quyền riêng tư ví, checklist, recap và offline](docs/TRAVEL_TOOLKIT.md).
 
 Schema được quản lý bằng EF migrations. DB v1 tạo bằng `EnsureCreated` chỉ được nhận diện sau khi kiểm tra cấu trúc; hệ thống sao lưu online trước khi ghi lịch sử baseline và nâng cấp. DB không khớp bị từ chối, không thay thế dữ liệu. Xem [quy trình migration](docs/DATABASE.md). Sao lưu cùng VM vẫn cần đưa ra nơi độc lập để chống mất VM.
 

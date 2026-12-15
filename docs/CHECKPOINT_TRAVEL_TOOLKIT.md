@@ -1,5 +1,9 @@
 # Checkpoint TripSplit — 15/12/2026
 
+## Maps URLs — 16/12/2026 (thay thế trạng thái Maps cũ bên dưới)
+
+Theo lựa chọn của người dùng khi Maps Platform báo vùng Billing không hỗ trợ, v1.5.1 chuyển UI sang Google Maps URLs, không cần key/billing Maps. Tìm kiếm, mở địa điểm, chỉ đường theo ngày/từng chặng mở Google Maps ngoài app; không lấy dữ liệu để tự tối ưu lịch. Provider API cũ giữ lại nhưng tắt mặc định bằng `GoogleMaps__EnablePaidApi=false`, kể cả còn key. Không thay schema, ledger, hoạt động hoặc khóa. [Cách dùng và giới hạn](GOOGLE_MAPS_SETUP.md). Kết quả gate cuối ghi trong VALIDATION.
+
 ## Checkpoint MQTT tiếp theo (supersedes dòng MQTT/kiểm thử cũ bên dưới)
 
 Toolkit commit `c71984e`, [PR #5](https://github.com/dinhtien58/tripsplit-cloud/pull/5) đã merge `1d93a1d` sau 6 checks backend/browser/linux-smoke thành công. [CI PR](https://github.com/dinhtien58/tripsplit-cloud/actions/runs/49544113616) kiểm chứng cài đúng artifact/Nginx/private-file backup/restart trên Ubuntu, không phải GCP.

@@ -15,7 +15,7 @@ notepad .env.local
 powershell -ExecutionPolicy Bypass -File deploy/run-local.ps1
 ```
 
-Điền sau dấu `=`: `Ai__ApiKey`, `GoogleMaps__BrowserApiKey`, `GoogleMaps__ServerApiKey`. Có thể để trống. Không điền token tài khoản Cloud vào source. Mở `http://127.0.0.1:5078`, tạo tài khoản rồi test ngân sách, lịch, checklist, ví và tổng kết. [Maps](GOOGLE_MAPS_SETUP.md) · [Gemini](GEMINI_SETUP.md).
+Gemini tùy chọn: điền sau dấu `=` của `Ai__ApiKey`. Bản đồ dùng Maps URLs, không cần key; để `GoogleMaps__EnablePaidApi=false`. Không điền token tài khoản Cloud vào source. Mở `http://127.0.0.1:5078`, tạo tài khoản rồi test ngân sách, lịch, bản đồ, checklist, ví và tổng kết. [Maps](GOOGLE_MAPS_SETUP.md) · [Gemini](GEMINI_SETUP.md).
 
 ### 2. Chọn project và tạo VM
 
@@ -74,12 +74,12 @@ sudo nginx -t
 sudo certbot --nginx -d YOUR_DOMAIN
 sudo certbot renew --dry-run
 sudoedit /etc/tripsplit.env
-# Điền Ai__ApiKey=..., GoogleMaps__BrowserApiKey=..., GoogleMaps__ServerApiKey=...
+# Gemini tùy chọn: Ai__ApiKey=...; bản đồ không cần key, GoogleMaps__EnablePaidApi=false
 sudo chmod 600 /etc/tripsplit.env
 sudo systemctl restart tripsplit
 ```
 
-Cổng 443 mở không tự tạo chứng chỉ. Nếu chỉ demo HTTP/IP, dùng dữ liệu giả và mật khẩu riêng. Dùng HTTPS để cài PWA ngoài localhost. IP động có thể đổi sau stop/start; cân nhắc IP tĩnh sau khi xem giá. Browser Maps key cần referrer domain HTTPS; Server key cần restriction IP egress/API phù hợp.
+Cổng 443 mở không tự tạo chứng chỉ. Nếu chỉ demo HTTP/IP, dùng dữ liệu giả và mật khẩu riêng. Dùng HTTPS để cài PWA ngoài localhost. IP động có thể đổi sau stop/start; cân nhắc IP tĩnh sau khi xem giá. Maps URLs không cần key/referrer/IP restriction hoặc bật billing Maps. Việc chạy máy chủ Cloud vẫn có chi phí riêng, không trở thành miễn phí vì bản đồ không dùng API.
 
 ### 5. Secret Manager tùy chọn
 

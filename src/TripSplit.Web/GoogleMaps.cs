@@ -17,13 +17,13 @@ public interface IMapsProvider
 }
 public sealed partial class GoogleMapsProvider(IHttpClientFactory clients, IConfiguration config) : IMapsProvider
 {
-    public bool Configured => !string.IsNullOrWhiteSpace(config["GoogleMaps:ServerApiKey"]);
+    public bool Configured => config.GetValue<bool>("GoogleMaps:EnablePaidApi") && !string.IsNullOrWhiteSpace(config["GoogleMaps:ServerApiKey"]);
     [GeneratedRegex("^[A-Za-z0-9_-]{1,255}$")] private static partial Regex PlacePattern();
     public static string PlaceId(string value) => value != null && PlacePattern().IsMatch(value) ? value : throw new ArgumentException("Place ID không hợp lệ.");
     public static string Mode(string mode) => mode is "DRIVE" or "WALK" or "BICYCLE" ? mode : throw new ArgumentException("Chế độ di chuyển không hợp lệ.");
     private async Task<JsonDocument> Request(string url, object? body, string mask, CancellationToken ct)
     {
-        if (!Configured) throw new MapsException("Chưa cấu hình Google Maps Server API Key.", 503);
+        if (!Configured) throw new MapsException("API Maps đang tắt. Hãy dùng liên kết mở Google Maps trong tab Bản đồ.", 503);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct); deadline.CancelAfter(TimeSpan.FromSeconds(25));
         try
         {
