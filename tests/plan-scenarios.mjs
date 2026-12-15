@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+
+export async function planScenarios({owner,guest,stranger,base}) {
+  const trip=await owner.request('/api/trips','POST',{name:'Selective plan fixture',destination:'Demo',startDate:'2027-01-01',days:2,budget:1000000}),p='/api/trips/'+trip.id;
+  const person=await owner.request(p+'/travelers','POST',{name:'Demo',age:30,interests:'',pace:'balanced',walkMinutes:30,dietary:'',avoid:''});
+  await guest.request('/api/trips/join','POST',{code:(await owner.request(p)).inviteCode});
+  const body={day:1,time:'08:00',title:'Existing',location:'Demo',description:'',reason:'',estimatedCost:100000,participantIds:[person.id]};
+  const free=await owner.request(p+'/activities','POST',body);
+  const locked=await owner.request(p+'/activities','POST',{...body,time:'09:00',title:'Fixed',locked:true});
+  const paid=await owner.request(p+'/activities','POST',{...body,time:'10:00',title:'Paid'});
+  const booked=await owner.request(p+'/activities','POST',{...body,time:'11:00',title:'Booking',bookingInfo:'DEMO'});
+  const wallet=await owner.request(p+'/activities','POST',{...body,time:'12:00',title:'Wallet-linked'});
+  await owner.request(p+'/wallet','POST',{title:'Booking file fixture',activityId:wallet.id});
+  await owner.request(p+'/expenses','POST',{title:'Paid fixture',amount:50000,paidBy:person.id,participantIds:[person.id],activityId:paid.id,requestId:crypto.randomUUID()});
+  const before=await owner.request(p),spent=before.spent;
+  let draft=await owner.request(p+'/plan','POST',{useAi:false,instructions:'Review fixture'});
+  const endpoint=p+'/plan/'+draft.id,choice=(i,action='add',target)=>({itemId:draft.items[i].id,action,replaceActivityId:target});
+  const payload=choices=>({revision:draft.revision,acknowledged:true,choices});
+  assert.equal(draft.items.length,6);assert.equal(draft.basePlanned,500000);
+  await stranger.request(endpoint,'GET',undefined,404);await guest.request(endpoint,'GET',undefined,404);
+  await guest.request(endpoint+'/reroll','POST',{revision:1,itemId:draft.items[0].id,feedback:''},404);
+  await guest.request(endpoint+'/apply','POST',payload([choice(0)]),404);
+  await owner.request(endpoint+'/apply','POST',{revision:1,acknowledged:false,choices:[choice(0)]},400);
+  await owner.request(endpoint+'/apply','POST',payload([]),400);
+  await owner.request(endpoint+'/apply','POST',payload([{itemId:'foreign',action:'add'}]),400);
+  await owner.request(endpoint+'/apply','POST',payload([choice(0),choice(0)]),400);
+  await owner.request(endpoint+'/apply','POST',payload([choice(0,'replace',free.id),choice(1,'replace',free.id)]),400);
+  for(const target of [locked,paid,booked,wallet]) {
+    assert.equal(draft.targets.find(x=>x.id===target.id).canReplace,false);
+    await owner.request(endpoint+'/apply','POST',payload([choice(0,'replace',target.id)]),409);
+  }
+  await owner.request(endpoint+'/apply','POST',payload([choice(0,'replace','foreign')]),400);
+  await owner.request(endpoint+'/apply','POST',payload(draft.items.map((i)=>({itemId:i.id,action:'add'}))),400);
+  assert.deepEqual((await owner.request(p)).activities,before.activities);
+  const oldRevision=draft.revision,oldItems=structuredClone(draft.items);
+  draft=await owner.request(endpoint+'/reroll','POST',{revision:oldRevision,itemId:draft.items[0].id,feedback:'Alternative'});
+  assert.equal(draft.revision,oldRevision+1);assert.equal(draft.items[0].id,oldItems[0].id);assert.notEqual(draft.items[0].activity.title,oldItems[0].activity.title);
+  assert.deepEqual(draft.items.slice(1),oldItems.slice(1));assert.deepEqual((await owner.request(p)).activities,before.activities);
+  await owner.request(endpoint+'/reroll','POST',{revision:oldRevision,itemId:draft.items[0].id,feedback:''},409);
+  await owner.request(endpoint+'/apply','POST',{...payload([choice(0)]),revision:oldRevision},409);
+  const selected=payload([choice(0),choice(1,'replace',free.id)]);
+  const replies=await Promise.all([1,2].map(()=>fetch(base+endpoint+'/apply',{method:'POST',headers:{'Content-Type':'application/json',Cookie:[...owner.cookies].map(([k,v])=>k+'='+v).join('; '),'X-CSRF-TOKEN':owner.csrf},body:JSON.stringify(selected)})));
+  assert.deepEqual(replies.map(r=>r.status).sort(),[200,409]);
+  const after=await owner.request(p);
+  assert.equal(after.activities.length,before.activities.length+2);assert.equal(after.activities.find(a=>a.id===free.id).status,'deferred');
+  assert.equal(after.activities.find(a=>a.id===free.id).title,'Existing');assert.equal(after.spent,spent);assert.deepEqual(after.expenses,before.expenses);
+  for(const target of [locked,paid,booked,wallet])assert.deepEqual(after.activities.find(a=>a.id===target.id),before.activities.find(a=>a.id===target.id));
+  assert.equal(after.activities.filter(a=>a.source==='rules').length,2);await owner.request(endpoint,'GET',undefined,409);
+  assert.equal(after.estimated,650000);
+  const memberDraft=await guest.request(p+'/plan','POST',{useAi:false,instructions:''});assert(memberDraft.targets.every(t=>!t.canReplace));
+  await guest.request(p+'/plan/'+memberDraft.id+'/apply','POST',{revision:1,acknowledged:true,choices:[{itemId:memberDraft.items[0].id,action:'replace',replaceActivityId:booked.id}]},403);
+  const stale=await owner.request(p+'/plan','POST',{useAi:false,instructions:''});
+  await owner.request(p+'/activities','POST',{...body,title:'Concurrent change',estimatedCost:0});
+  await owner.request(p+'/plan/'+stale.id,'GET',undefined,409);
+  await owner.request(p+'/plan/'+stale.id+'/apply','POST',{revision:1,acknowledged:true,choices:[{itemId:stale.items[0].id,action:'add'}]},409);
+  const walletStale=await owner.request(p+'/plan','POST',{useAi:false,instructions:''});
+  await owner.request(p+'/wallet','POST',{title:'Concurrent wallet link',activityId:after.activities.find(a=>a.source==='rules').id});
+  await owner.request(p+'/plan/'+walletStale.id,'GET',undefined,409);
+  console.log('PASS: selective plan add/replace/skip, isolated reroll, ownership/anchor/budget/stale checks and atomic concurrent confirmation; ledger unchanged.');
+}

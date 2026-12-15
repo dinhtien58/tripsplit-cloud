@@ -19,7 +19,7 @@
 - Chuyến đi riêng tư; tham gia cộng tác bằng mã mời 96-bit.
 - Hồ sơ từng người: tên, tuổi, sở thích, nhịp độ, giới hạn đi bộ, yêu cầu ăn uống và điều muốn tránh. Người đi không bắt buộc có tài khoản.
 - Hoạt động theo ngày: chọn những người tham gia, chi phí dự kiến toàn hoạt động, sửa lịch và góp ý.
-- Gemini hoặc bản khung theo quy tắc → xem trước → xác nhận thêm vào lịch; không tự thay đổi lịch đã lưu.
+- Gợi ý AI / khung → chọn từng mục để thêm hoặc thay hoạt động cụ thể → gợi ý lại từng mục không thích → xác nhận. Bản cũ khi thay được giữ và tạm hoãn; mốc khóa/booking/tài chính được bảo vệ. [Cách dùng](docs/PLAN_REVIEW.md).
 - Ghi chi phí từ hoạt động hoặc nhập riêng; chia đều có phần dư, hoặc nhập số tiền riêng từng người.
 - Gộp thanh toán bằng thuật toán tham lam (không bảo đảm tối thiểu toàn cục); xác nhận/hoàn tác ghi nhận thanh toán; xuất CSV.
 - Trợ lý đọc DB theo từ khóa, hoặc Gemini trả lời từ dữ liệu được phép xem. Trợ lý không tự viết SQL hoặc thay đổi giao dịch.
@@ -53,7 +53,7 @@ export Ai__ApiKey='YOUR_KEY'
 export Ai__Model='YOUR_SUPPORTED_GEMINI_MODEL_ID'
 ```
 
-Ứng dụng dùng REST `generateContent` và JSON MIME cho đề xuất, sau đó kiểm tra ngày, giờ, người tham gia, chi phí và ngân sách bằng code. Kết quả được lưu thành draft; cần xác nhận trước khi thêm vào lịch. Nếu API lỗi hoặc dữ liệu không hợp lệ, lịch hiện tại được giữ.
+Ứng dụng dùng REST `generateContent` và JSON MIME cho đề xuất, sau đó kiểm tra ngày, giờ, người tham gia, chi phí và ngân sách bằng code. Kết quả được lưu thành draft; chọn từng mục để thêm/thay rồi xác nhận. Gợi ý lại một mục giữ các lựa chọn khác; nếu API lỗi hoặc dữ liệu không hợp lệ, bản nháp trước và lịch hiện tại được giữ.
 
 Khi chọn dùng Gemini, hồ sơ nhóm, điểm đến, yêu cầu và phản hồi liên quan được gửi đến Gemini. UI nêu rõ việc này trước khi gọi. Không có dữ liệu bản đồ/giá thực tế: **không bảo đảm tối ưu đường đi, giá hoặc giờ mở cửa**.
 

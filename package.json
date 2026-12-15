@@ -1,6 +1,6 @@
 {
   "name": "tripsplit",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "**Lên lịch theo từng người, cùng quyết định và chia tiền rõ ràng.**",
   "scripts": {
     "test": "node tests/integration.mjs",

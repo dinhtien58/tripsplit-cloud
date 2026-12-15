@@ -119,6 +119,7 @@ app.MapPost("/api/auth/logout", async (HttpContext c) => { await c.SignOutAsync(
 var api = app.MapGroup("/api").RequireAuthorization();
 api.MapBudget();
 api.MapItinerary();
+api.MapPlans();
 api.MapImports();
 api.MapTravel();
 api.MapMaps();
@@ -281,34 +282,6 @@ api.MapDelete("/trips/{id}/settlements/{sid}", async (string id, string sid, App
     var t = await Load(db, id, Uid(c)); if (t == null) return Results.NotFound(); if (t.OwnerId != Uid(c)) return Results.Forbid();
     var s = t.Settlements.SingleOrDefault(x => x.Id == sid); if (s == null) return Results.NotFound();
     db.Settlements.Remove(s); Log(db, t, c, "Hoàn tác ghi nhận thanh toán"); await db.SaveChangesAsync(); return Results.Ok();
-});
-api.MapPost("/trips/{id}/plan", async (string id, PlanInput input, AppDb db, HttpContext c, Planner planner, CancellationToken ct) =>
-{
-    var t = await Load(db, id, Uid(c)); if (t == null) return Results.NotFound(); if (t.Travelers.Count == 0) return Results.BadRequest(new { error = "Thêm ít nhất một hồ sơ người đi trước." });
-    Validation.Text(input.Instructions, "Yêu cầu", 1500, true);
-    var activities = await planner.Generate(t, input, ct);
-    var draft = new PlanDraft { TripId = id, AccountId = Uid(c), Source = input.UseAi ? "gemini" : "rules", Json = JsonSerializer.Serialize(activities) };
-    db.Drafts.Add(draft); await db.SaveChangesAsync();
-    return Results.Ok(new { draft.Id, draft.Source, activities, notice = "Đề xuất chưa xác minh giá, giờ mở cửa và lộ trình. Chỉ được thêm vào lịch sau khi bạn xác nhận." });
-}).RequireRateLimiting("ai");
-api.MapPost("/trips/{id}/plan/{draftId}/apply", async (string id, string draftId, AppDb db, HttpContext c) =>
-{
-    using var transaction = await BudgetEndpoints.Write(db);
-    var t = await Load(db, id, Uid(c)); if (t == null) return Results.NotFound();
-    var uid = Uid(c);
-    var draft = await db.Drafts.SingleOrDefaultAsync(x => x.Id == draftId && x.TripId == id && x.AccountId == uid); if (draft == null) return Results.NotFound();
-    if (draft.Applied) return Results.Conflict(new { error = "Bản đề xuất đã được áp dụng." });
-    if (draft.CreatedAt < DateTime.UtcNow.AddHours(-24)) return Results.Conflict(new { error = "Đề xuất đã cũ. Hãy tạo lại từ hồ sơ hiện tại." });
-    var list = JsonSerializer.Deserialize<List<ActivityInput>>(draft.Json)!.Select(Planner.DraftActivity).ToList();
-    foreach (var a in list) Validation.Activity(a, t);
-    if (t.Activities.Count + list.Count > 100) return Results.BadRequest(new { error = "Tổng lịch trình vượt 100 hoạt động." });
-    // Atomic conditional update prevents applying one draft twice under concurrency.
-    var changed = await db.Drafts.Where(x => x.Id == draft.Id && !x.Applied).ExecuteUpdateAsync(s => s.SetProperty(x => x.Applied, true));
-    if (changed == 0) return Results.Conflict(new { error = "Bản đề xuất đã được áp dụng." });
-    var offset = t.Activities.Count;
-    db.Activities.AddRange(list.Select((input, index) => { var activity = ToActivity(id, input, draft.Source); activity.SortOrder = offset + index; return activity; }));
-    t.ItineraryVersion++; Log(db, t, c, "Áp dụng đề xuất lịch trình: " + draft.Source);
-    await db.SaveChangesAsync(); await transaction.CommitAsync(); return Results.Ok();
 });
 api.MapPost("/trips/{id}/chat", async (string id, ChatInput input, AppDb db, HttpContext c, Planner planner, CancellationToken ct) =>
 {

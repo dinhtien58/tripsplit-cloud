@@ -38,6 +38,7 @@ await MigrationChecks.Run();
 BudgetChecks.Run();
 ItineraryChecks.Run();
 await AiChecks.Run();
+await PlanReviewChecks.Run();
 await ImportChecks.Run();
 await MapsChecks.Run();
 await MqttChecks.Run();

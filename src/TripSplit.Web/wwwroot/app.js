@@ -354,10 +354,11 @@ function activity(id) {
   );
 }
 function generate() {
+  if (PlanUI.busy) return toast('Đang tạo gợi ý khác. Hãy đợi xong trước khi mở bản mới.');
   if (!S.trip.travelers.length) return toast("Thêm hồ sơ người đi trước nhé.");
   openModal(
     "Một lịch trình hiểu cả nhóm",
-    `<form><p class="muted">Đề xuất dựa trên hồ sơ, ngân sách, lịch hiện tại và phản hồi đã lưu. Bạn sẽ xem trước trước khi thêm vào lịch.</p>${area("Bạn muốn điều chỉnh gì?", "instructions", "", 'maxlength="1500" placeholder="Dành buổi chiều nghỉ ngơi, ưu tiên thiên nhiên…"')}<label class="check"><input name="useAi" type="checkbox" ${S.session.aiConfigured ? "" : "disabled"}>Dùng Gemini AI</label><p class="hint">${S.session.aiConfigured ? "Khi chọn Gemini, bạn đồng ý gửi hồ sơ nhóm, điểm đến và phản hồi đến Gemini để tạo gợi ý." : "Chưa cấu hình Gemini. Bản khung theo quy tắc vẫn hoạt động và không phải AI."}</p>${end("Tạo bản xem trước")}`,
+    `<form><p class="muted">Đề xuất dựa trên hồ sơ, ngân sách, lịch hiện tại và phản hồi đã lưu. Bạn chọn từng mục để thêm mới hoặc thay hoạt động, rồi mới xác nhận.</p>${area("Bạn muốn điều chỉnh gì?", "instructions", "", 'maxlength="1500" placeholder="Dành buổi chiều nghỉ ngơi, ưu tiên thiên nhiên…"')}<label class="check"><input name="useAi" type="checkbox" ${S.session.aiConfigured ? "" : "disabled"}>Dùng Gemini AI</label><p class="hint">${S.session.aiConfigured ? "Khi chọn Gemini, bạn đồng ý gửi hồ sơ nhóm, điểm đến và phản hồi đến Gemini để tạo gợi ý." : "Chưa cấu hình Gemini. Bản khung theo quy tắc vẫn hoạt động và không phải AI."}</p>${end("Tạo bản xem trước")}`,
     async (f, form) => {
       const b = $("[type=submit]", form);
       b.textContent = "Đang tạo đề xuất…";
@@ -374,19 +375,7 @@ function generate() {
   );
 }
 function draft() {
-  const d = S.draft;
-  openModal(
-    "Xem trước — chưa thay đổi lịch",
-    `<span class="tag">${d.source === "gemini" ? "Gemini AI" : "Khung theo quy tắc — không phải AI"}</span><div class="notice warning spacer">${esc(d.notice)}</div><div class="draft-list">${d.activities.map((a) => `<div class="draft-item"><strong>Ngày ${a.day} · ${esc(a.time)} — ${esc(a.title)}</strong><div>${esc(a.location)} · ${money(a.estimatedCost)}</div><div class="muted">${esc(a.description)}</div><div class="muted">${esc(a.reason)}</div></div>`).join("")}</div><p class="small spacer">Tổng dự kiến của bản đề xuất: <strong>${money(d.activities.reduce((s, a) => s + a.estimatedCost, 0))}</strong>. Lịch hiện có được giữ lại; các hoạt động dưới đây được thêm mới.</p><form>${end("Xác nhận thêm vào lịch")}`,
-    async () => {
-      await api(`/trips/${S.trip.id}/plan/${d.id}/apply`, "POST", {});
-      modal.close();
-      S.draft = null;
-      await refresh();
-      toast("Đã thêm đề xuất vào lịch.");
-    },
-    true,
-  );
+  PlanUI.render();
 }
 function feedback(id) {
   openModal(

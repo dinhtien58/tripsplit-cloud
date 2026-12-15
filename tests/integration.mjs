@@ -7,6 +7,7 @@ import { budgetScenarios } from './budget-scenarios.mjs';
 import { itineraryScenarios } from './itinerary-scenarios.mjs';
 import { importScenarios } from './import-scenarios.mjs';
 import { travelScenarios } from './travel-scenarios.mjs';
+import { planScenarios } from './plan-scenarios.mjs';
 const root = resolve(import.meta.dirname, ".."),
   data = mkdtempSync(join(tmpdir(), "tripsplit-test-"));
 const base = "http://127.0.0.1:5197";
@@ -197,7 +198,7 @@ try {
   });
   assert.equal((await a.request(p)).activities.length, 1);
   checks++;
-  await a.request(p + "/plan/" + draft.id + "/apply", "POST", {});
+  await a.request(p + "/plan/" + draft.id + "/apply", "POST", {revision:draft.revision,acknowledged:true,choices:[{itemId:draft.items[0].id,action:'add'}]});
   await a.request(p + "/plan/" + draft.id + "/apply", "POST", {}, 409);
   await a.request(p + "/plan", "POST", { useAi: true, instructions: "" }, 422);
   const ex = (
@@ -291,6 +292,9 @@ try {
   const itineraryTrip=await itineraryScenarios({owner:a,guest,stranger});
   const importedTrip=await importScenarios({owner:a,guest,stranger,data,base});
   const travelTrip=await travelScenarios({owner:a,guest,stranger,base});
+  const reviewOwner=new Client(),reviewGuest=new Client();
+  await reviewOwner.register('review-owner@example.test');await reviewGuest.register('review-guest@example.test');
+  await planScenarios({owner:reviewOwner,guest:reviewGuest,stranger,base});
   const mapsConfig=await a.request(p+'/maps/config');
   assert.equal(mapsConfig.mode,'urls');assert.equal(mapsConfig.browserConfigured,false);
   assert.equal(mapsConfig.serverConfigured,false);assert.equal(mapsConfig.browserApiKey,'');assert.equal(mapsConfig.serverApiKey,undefined);
