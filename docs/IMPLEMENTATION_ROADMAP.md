@@ -2,6 +2,8 @@
 
 ## Travel toolkit checkpoint supersedes the status table below
 
+v1.6.0 adds selective Gợi ý AI / Khung review: per-item add/replace/skip and one-item regeneration, budget/anchor/owner/stale guards, atomic confirmation and retained/deferred originals. It is not the full agent or automatic route optimization. See [PLAN_REVIEW](PLAN_REVIEW.md).
+
 See [CHECKPOINT_TRAVEL_TOOLKIT](CHECKPOINT_TRAVEL_TOOLKIT.md). Checklist basic scope implemented/tested; Wallet, Recap and PWA implemented with explicit remaining scope. Since v1.5.1 the Maps UI uses no-key Google Maps URLs; legacy paid provider defaults off even with leftover keys. API-driven routing/optimizer remains partial and is not exposed in this UI. Freeform import retained. Receipt line-item workflow and full agent are next modules. No live Cloud/Maps API evidence. Earlier tables below are historical.
 
 MQTT checkpoint supersedes its pending status above: implemented durable atomic outbox, authenticated/ACL Mosquitto, verified post-commit publish, authorized SSE replay and browser polling fallback. Real local broker fault/restart tests and 12 desktop/mobile browser flows passed. See MQTT_SETUP; Cloud broker/HA/retention/load remain unverified. Receipt line items/manual flow and full agent are next independent work.

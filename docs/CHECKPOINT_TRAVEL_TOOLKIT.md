@@ -1,5 +1,9 @@
 # Checkpoint TripSplit — 15/12/2026
 
+## Gợi ý AI / Khung chọn từng mục — 16/12/2026
+
+v1.6.0: chọn add/replace/skip trước xác nhận; gợi ý lại đúng một mục, giữ các lựa chọn khác; thay giữ/tạm hoãn bản cũ. Bảo vệ owner, mốc khóa/booking/Expense/CostPlan/hồ sơ ví, ngân sách và stale fingerprint/revision. JSON PlanDraft có format/revision/selection, không đổi schema hoặc ledger. Đây là phần review của AI Travel Agent, chưa phải full agent/route optimization. [PLAN_REVIEW](PLAN_REVIEW.md); kết quả test/CI trong VALIDATION và PR.
+
 ## Maps URLs — 16/12/2026 (thay thế trạng thái Maps cũ bên dưới)
 
 Theo lựa chọn của người dùng khi Maps Platform báo vùng Billing không hỗ trợ, v1.5.1 chuyển UI sang Google Maps URLs, không cần key/billing Maps. Tìm kiếm, mở địa điểm, chỉ đường theo ngày/từng chặng mở Google Maps ngoài app; không lấy dữ liệu để tự tối ưu lịch. Provider API cũ giữ lại nhưng tắt mặc định bằng `GoogleMaps__EnablePaidApi=false`, kể cả còn key. Không thay schema, ledger, hoạt động hoặc khóa. [Cách dùng và giới hạn](GOOGLE_MAPS_SETUP.md). Kết quả gate cuối ghi trong VALIDATION.

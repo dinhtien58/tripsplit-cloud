@@ -7,6 +7,7 @@ import { budgetScenarios } from './budget-scenarios.mjs';
 import { itineraryScenarios } from './itinerary-scenarios.mjs';
 import { importScenarios } from './import-scenarios.mjs';
 import { travelScenarios } from './travel-scenarios.mjs';
+import { planScenarios } from './plan-scenarios.mjs';
 const root = resolve(import.meta.dirname, ".."),
   data = mkdtempSync(join(tmpdir(), "tripsplit-test-"));
 const base = "http://127.0.0.1:5197";
@@ -197,7 +198,7 @@ try {
   });
   assert.equal((await a.request(p)).activities.length, 1);
   checks++;
-  await a.request(p + "/plan/" + draft.id + "/apply", "POST", {});
+  await a.request(p + "/plan/" + draft.id + "/apply", "POST", {revision:draft.revision,acknowledged:true,choices:[{itemId:draft.items[0].id,action:'add'}]});
   await a.request(p + "/plan/" + draft.id + "/apply", "POST", {}, 409);
   await a.request(p + "/plan", "POST", { useAi: true, instructions: "" }, 422);
   const ex = (
@@ -291,6 +292,9 @@ try {
   const itineraryTrip=await itineraryScenarios({owner:a,guest,stranger});
   const importedTrip=await importScenarios({owner:a,guest,stranger,data,base});
   const travelTrip=await travelScenarios({owner:a,guest,stranger,base});
+  const reviewOwner=new Client(),reviewGuest=new Client();
+  await reviewOwner.register('review-owner@example.test');await reviewGuest.register('review-guest@example.test');
+  await planScenarios({owner:reviewOwner,guest:reviewGuest,stranger,base});
   const mapsConfig=await a.request(p+'/maps/config');
   assert.equal(mapsConfig.mode,'urls');assert.equal(mapsConfig.browserConfigured,false);
   assert.equal(mapsConfig.serverConfigured,false);assert.equal(mapsConfig.browserApiKey,'');assert.equal(mapsConfig.serverApiKey,undefined);
@@ -321,6 +325,30 @@ try {
   assert.ok(persistedItinerary.activities.some(a=>a.status==='deferred'));
   checks+=2;
   await stranger.request(p, "GET", undefined, 404);
+  const ownerTrips = await a.request("/api/trips");
+  const guestTrips = await guest.request("/api/trips");
+  assert.equal(ownerTrips.find((x) => x.id === trip.id)?.isOwner, true);
+  assert.equal(guestTrips.find((x) => x.id === trip.id)?.isOwner, false);
+  const editBody = { name: "Đà Lạt đã sửa", destination: "Lâm Đồng", startDate: "2027-02-01", days: 4, budget: 9500000 };
+  await stranger.request(p, "PUT", editBody, 404);
+  await guest.request(p, "PUT", editBody, 403);
+  await a.request("/api/trips/" + budgetTrip.id, "PUT", { ...editBody, days: 1 }, 409);
+  await a.request("/api/trips/" + budgetTrip.id, "PUT", { ...editBody, budget: 100 }, 400);
+  const updatedTrip = await a.request(p, "PUT", editBody);
+  assert.equal(updatedTrip.name, "Đà Lạt đã sửa");
+  assert.equal(updatedTrip.days, 4);
+  assert.equal((await a.request(p)).budget, 9500000);
+  const walletDoc = await a.request(p + "/wallet", "POST", { title: "Vé giữ chỗ" });
+  const walletForm = new FormData();
+  walletForm.append("file", new Blob([Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+cFcsAAAAASUVORK5CYII=", "base64")], { type: "image/png" }), "ticket.png");
+  const walletUpload = await fetch(base + p + `/wallet/${walletDoc.id}/file?version=1`, { method: "POST", headers: { Cookie: [...a.cookies].map(([k, v]) => k + "=" + v).join("; "), "X-CSRF-TOKEN": a.csrf }, body: walletForm });
+  assert.equal(walletUpload.status, 200);
+  await stranger.request(p, "DELETE", undefined, 404);
+  await guest.request(p, "DELETE", undefined, 403);
+  await a.request(p, "DELETE");
+  await a.request(p, "GET", undefined, 404);
+  assert.ok(!(await a.request("/api/trips")).some((x) => x.id === trip.id));
+  checks += 11;
   console.log(
     `PASS: ${checks} API/security/persistence checks. DB survives restart; session survives restart; cross-trip access denied.`,
   );

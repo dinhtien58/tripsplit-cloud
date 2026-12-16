@@ -1,4 +1,14 @@
-# API additions — Smart Budget
+# API chuyến đi và Smart Budget
+
+## Chuyến đi
+
+| Method | Path | Quyền / hành vi |
+| --- | --- | --- |
+| GET | `/api/trips` | Danh sách chuyến của tài khoản; trường `isOwner` phân biệt chủ nhóm và thành viên |
+| POST | `/api/trips` | Tạo chuyến mới; tài khoản đăng nhập là chủ nhóm |
+| PUT | `/api/trips/{id}` | Chủ nhóm; sửa tên, điểm đến, ngày khởi hành, số ngày và ngân sách; từ chối giảm số ngày/ngân sách gây xung đột dữ liệu |
+| DELETE | `/api/trips/{id}` | Chủ nhóm; xóa chuyến và dữ liệu liên quan |
+| DELETE | `/api/trips/{id}/membership` | Thành viên cộng tác; rời chuyến khỏi danh sách cá nhân, không xóa dữ liệu chuyến |
 
 Tất cả API dưới đây yêu cầu đăng nhập và quyền xem chuyến đi. Ghi dữ liệu cần cookie phiên và header `X-CSRF-TOKEN` lấy từ `/api/session`. TripId không cấp quyền truy cập.
 
@@ -31,7 +41,20 @@ HTTP 400: input sai; 401: chưa đăng nhập; 403: sai vai trò; 404: chuyến/
 
 Activity POST/PUT cũ thêm `endTime,travelMinutes,restMinutes,notes,bookingInfo,status,kind,fixedRole,locked,version,openingTime,closingTime,hoursSource,hoursConfirmed`. Trường mới có mặc định tương thích. Edit cần version hiện tại; client v1 chỉ được edit khi Activity.Version vẫn 1. Không đổi trạng thái khóa bằng PUT; dùng endpoint riêng. Trip GET trả ItineraryVersion và toàn bộ metadata mới. API ghi vẫn yêu cầu CSRF; đề xuất/apply giới hạn 60 request/5 phút/tài khoản, không dùng quota Gemini.
 
-Chi tiết ràng buộc và giới hạn: [SMART_ITINERARY.md](SMART_ITINERARY.md). `/plan` cũ vẫn tạo thêm hoạt động, `/itinerary/proposals` sắp xếp các hoạt động đã có; cả hai cần xác nhận.
+Chi tiết ràng buộc và giới hạn: [SMART_ITINERARY.md](SMART_ITINERARY.md). `/itinerary/proposals` sắp xếp các hoạt động đã có. `/plan` từ v1.6.0 có review chọn từng mục như bên dưới; cả hai cần xác nhận.
+
+## Gợi ý AI / Khung theo từng mục
+
+Các path sau nằm dưới `/api/trips/{id}`. Mọi bản nháp chỉ người tạo còn là thành viên được đọc/đổi/xác nhận; chỉ chủ nhóm được thay hoạt động.
+
+| Method | Path | Hành vi / payload |
+| --- | --- | --- |
+| POST | `/plan` | `{useAi,instructions}`; trả `id,source,revision,items:[{id,activity,rerollCount}],targets,budget,basePlanned,notice`; tạo nháp, không sửa lịch |
+| GET | `/plan/{draftId}` | Xem nháp còn mới; từ chối đã áp dụng/hết 24h/dữ liệu chuyến đi đổi |
+| POST | `/plan/{draftId}/reroll` | `{revision,itemId,feedback}`; tạo lại đúng một mục; trả nháp với revision mới |
+| POST | `/plan/{draftId}/apply` | `{revision,acknowledged:true,choices:[{itemId,action:"add"}]}` hoặc `action:"replace",replaceActivityId:"..."`; chỉ mục được chọn, atomic một lần |
+
+Không truyền lại nội dung/số tiền activity trong apply. Thay giữ bản cũ ở `deferred` và thêm mục mới. Kiểm tra owner, anchors, wallet links, budget, giới hạn hoạt động, revision và fingerprint trong transaction. GET/apply bản cũ/stale/đã áp dụng trả 409; lựa chọn sai/không rà soát/over-budget trả 400; thay bởi thành viên trả 403; không sở hữu bản nháp trả 404. Tạo và reroll giới hạn 6 request/5 phút/tài khoản; rules reroll không gọi Gemini. [Chi tiết](PLAN_REVIEW.md).
 # Travel toolkit / Maps API bổ sung
 
 Realtime bổ sung: GET `/api/trips/{id}/sync` trả mqttEnabled/mqttConnected/pending cho trip được phép xem; GET `/api/trips/{id}/events` là SSE cookie-auth, tối đa 6 stream/tài khoản. Hỗ trợ Last-Event-ID hoặc `?since=N`, event ready/trip-update, chỉ gửi ID/type, lọc AudienceId của task cá nhân, heartbeat và renew mỗi 5 phút. Không cache API/stream. SSE replay từ DB không phải lệnh ghi dữ liệu.
