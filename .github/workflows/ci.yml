@@ -43,6 +43,9 @@ jobs:
           path: artifacts/tripsplit-linux-x64.tar.gz
   browser:
     runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        project: [desktop, mobile]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -56,11 +59,13 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: dotnet build tests/TripSplit.Checks/TripSplit.Checks.csproj
-      - run: npm run test:browser
+      # Each viewport gets a fresh server and auth limiter; the combined suite
+      # creates more than 20 accounts within a minute on fast runners.
+      - run: npm run test:browser -- --project=${{ matrix.project }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-report
+          name: browser-report-${{ matrix.project }}
           path: |
             playwright-report/
             test-results/
